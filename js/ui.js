@@ -1,0 +1,153 @@
+/* =========================================================
+   花游 · Flora.io — UI 层
+   ========================================================= */
+window.F = window.F || {};
+
+F.UI = {
+  init(g) {
+    this.g = g;
+    this.el = {
+      lvl: document.getElementById('lvl'),
+      hpfill: document.getElementById('hpfill'),
+      hptext: document.getElementById('hptext'),
+      expfill: document.getElementById('expfill'),
+      reg: document.getElementById('reg'),
+      kills: document.getElementById('kills'),
+      petals: document.getElementById('petals'),
+      banner: document.getElementById('banner'),
+      death: document.getElementById('death'),
+      deathinfo: document.getElementById('deathinfo'),
+      bag: document.getElementById('bag'),
+      baglist: document.getElementById('baglist'),
+      bagcount: document.getElementById('bagcount'),
+      help: document.getElementById('help'),
+      mini: document.getElementById('minimap')
+    };
+    this.miniCtx = this.el.mini.getContext('2d');
+    this.lastBanner = '';
+    document.getElementById('btnCombine').onclick = () => g.combine();
+    document.getElementById('btnBag').onclick = () => this.toggleBag();
+    document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
+    addEventListener('keydown', e => {
+      const k = e.key.toLowerCase();
+      if (k === 'c') g.combine();
+      if (k === 'b') this.toggleBag();
+      if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
+      if (k === 'escape') { this.el.bag.classList.add('hidden'); this.el.help.classList.add('hidden'); }
+    });
+  },
+
+  toggleBag() {
+    const el = this.el.bag;
+    el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) this.renderBag();
+  },
+
+  renderBag() {
+    const g = this.g, p = g.player;
+    const items = [...p.petals.map(x => ({ ...x, eq: true })), ...p.inventory.map(x => ({ ...x, eq: false }))];
+    this.el.bagcount.textContent = `${items.length} 片`;
+    const rows = items.map(it => {
+      const def = F.petal(it.pid);
+      const R = F.RARITY[it.rarity];
+      return `<div class="bagrow">
+        <span class="nm">${def.n}${it.eq ? ' · 装备中' : ''}</span>
+        <span class="rt" style="color:${R.c}">${R.cn} ×${R.mult}</span>
+      </div>`;
+    }).join('');
+    this.el.baglist.innerHTML = rows || '<div class="bagrow"><span class="nm">背包空空</span></div>';
+  },
+
+  banner(text) {
+    const b = this.el.banner;
+    b.textContent = text;
+    b.classList.add('show');
+    clearTimeout(this._bt);
+    this._bt = setTimeout(() => b.classList.remove('show'), 2400);
+  },
+
+  update(dt) {
+    const g = this.g, p = g.player;
+    if (!p) return;
+    const e = this.el;
+
+    e.lvl.textContent = p.level;
+    const hpPct = Math.max(0, p.hp / p.maxHp);
+    e.hpfill.style.transform = `scaleX(${hpPct})`;
+    e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+    const expPct = Math.min(1, p.exp / p.expNeeded);
+    e.expfill.style.transform = `scaleX(${expPct})`;
+    e.reg.textContent = p.region ? p.region.n : '荒野';
+    e.kills.textContent = g.kills;
+
+    // 花瓣槽
+    const slots = p.slots;
+    let html = '';
+    for (let i = 0; i < slots; i++) {
+      const it = p.petals[i];
+      if (it) {
+        const col = F.RARITY[it.rarity].c;
+        const legend = F.rIdx(it.rarity) >= 4 ? ' legend' : '';
+        html += `<div class="slot${legend}" title="${F.petal(it.pid).n} · ${F.RARITY[it.rarity].cn}">
+          <span class="dot" style="background:${col};box-shadow:0 0 8px ${col}"></span></div>`;
+      } else {
+        html += `<div class="slot empty"></div>`;
+      }
+    }
+    if (p.inventory.length) {
+      html += `<div class="slot"><span class="dot" style="background:#6b7a94"></span>
+        <span class="cnt">+${p.inventory.length}</span></div>`;
+    }
+    e.petals.innerHTML = html;
+
+    // 死亡
+    if (p.dead) {
+      e.death.classList.remove('hidden');
+      const left = Math.max(0, p.respawnAt - g.t);
+      e.deathinfo.textContent = `${left.toFixed(1)} 秒后在花之村庄复活`;
+    } else {
+      e.death.classList.add('hidden');
+    }
+
+    if (g.eventT > 0 && g.eventMsg && g.eventMsg !== this.lastBanner) {
+      this.lastBanner = g.eventMsg;
+      this.banner(g.eventMsg);
+    }
+    if (g.eventT <= 0) this.lastBanner = '';
+
+    this.drawMinimap();
+  },
+
+  drawMinimap() {
+    const g = this.g, p = g.player, ctx = this.miniCtx;
+    const S = this.el.mini.width;
+    const W = 4200, Hh = 3600, ox = -1500, oy = -1300;
+    ctx.clearRect(0, 0, S, S);
+    const sc = S / Math.max(W, Hh);
+
+    for (const r of F.REGIONS) {
+      ctx.fillStyle = r.safe ? 'rgba(90,200,120,.35)'
+        : r.id === 'core' ? 'rgba(160,90,200,.32)'
+        : r.id === 'desert' ? 'rgba(190,150,80,.28)'
+        : r.id === 'wetland' ? 'rgba(70,150,180,.28)'
+        : r.id === 'forest' ? 'rgba(60,120,90,.28)'
+        : 'rgba(90,150,80,.28)';
+      ctx.fillRect((r.x - ox) * sc, (r.y - oy) * sc, r.w * sc, r.h * sc);
+    }
+    // 生物点
+    for (const m of g.mobs) {
+      if (m.boss) continue;
+      ctx.fillStyle = 'rgba(255,120,140,.5)';
+      ctx.fillRect((m.x - ox) * sc - 1, (m.y - oy) * sc - 1, 2, 2);
+    }
+    // 玩家
+    ctx.fillStyle = '#5ee7ff';
+    ctx.beginPath();
+    ctx.arc((p.x - ox) * sc, (p.y - oy) * sc, 3.2, 0, 6.28);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(94,231,255,.5)';
+    ctx.beginPath();
+    ctx.arc((p.x - ox) * sc, (p.y - oy) * sc, 6.5, 0, 6.28);
+    ctx.stroke();
+  }
+};

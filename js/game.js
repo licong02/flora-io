@@ -1,0 +1,507 @@
+/* =========================================================
+   花游 · Flora.io — 世界管理器
+   ========================================================= */
+window.F = window.F || {};
+
+F.Game = class {
+  constructor(canvas) {
+    this.cv = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.cam = new F.Camera();
+    this.input = new F.Input(canvas, this.cam);
+    this.particles = new F.Particles();
+    this.floats = new F.FloatText();
+    this.t = 0;
+    this.mobs = [];
+    this.projectiles = [];
+    this.pickups = [];
+    this.hazards = [];     // 网/沙坑/水波
+    this.slashes = [];     // 视觉
+    this.paused = false;
+    this.spawnTimer = 0;
+    this.kills = 0;
+    this.nightT = 0;
+    this.isNight = false;
+    this.eventMsg = '';
+    this.eventT = 0;
+    F.game = this;
+    this.resize();
+  }
+
+  reset() {
+    this.t = 0; this.mobs = []; this.projectiles = []; this.pickups = [];
+    this.hazards = []; this.slashes = []; this.kills = 0;
+    this.player = new F.Player(-40, 1130);
+    this.cam.x = this.player.x; this.cam.y = this.player.y;
+    // 起始花瓣
+    this.player.equip(F.makePetal('p01', 'common'));
+    this.player.equip(F.makePetal('p02', 'common'));
+    this.player.equip(F.makePetal('p17', 'common'));
+    this.spawnInitial();
+  }
+
+  resize() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    this.W = innerWidth; this.H = innerHeight;
+    this.cv.width = this.W * dpr; this.cv.height = this.H * dpr;
+    this.cv.style.width = this.W + 'px'; this.cv.style.height = this.H + 'px';
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.cam.w = this.W; this.cam.h = this.H;
+  }
+
+  /* ---------- 刷怪 ---------- */
+  spawnInitial() {
+    for (const reg of F.REGIONS) {
+      if (!reg.mobs) continue;
+      const n = Math.min(14, Math.max(7, Math.round(reg.w * reg.h / 160000)));
+      for (let i = 0; i < n; i++) {
+        const id = F.Util.pick(reg.mobs);
+        let x, y, tries = 0;
+        do {
+          x = reg.x + F.Util.rand(60, reg.w - 60);
+          y = reg.y + F.Util.rand(60, reg.h - 60);
+          tries++;
+        } while (F.Util.dist(x, y, -40, 1130) < 460 && tries < 20);
+        this.spawnMob(id, x, y);
+      }
+    }
+  }
+
+  spawnMob(id, x, y) {
+    const def = F.mob(id);
+    if (!def) return null;
+    const m = new F.Mob(def, x, y);
+    this.mobs.push(m);
+    return m;
+  }
+
+  /* ---------- 主循环 ---------- */
+  update(dt) {
+    if (this.paused || !this.player) return;
+    this.t += dt;
+
+    const p = this.player;
+    if (p.dead) {
+      if (this.t >= p.respawnAt) this.respawn();
+    } else {
+      this.movePlayer(dt);
+      this.updatePetals(dt);
+      // 回血
+      if (this.t - p.lastHurt > F.C.PLAYER.regenDelay) {
+        p.hp = Math.min(p.maxHp, p.hp + p.s.regen * dt);
+      }
+      if (p.bubbleReady > 0) p.bubbleReady -= dt;
+      if (p.invuln > 0) p.invuln -= dt;
+      if (p.hitFlash > 0) p.hitFlash -= dt;
+    }
+
+    for (const m of this.mobs) m.update(dt, p);
+    this.mobs = this.mobs.filter(m => !m.dead);
+
+    this.updateProjectiles(dt);
+    this.updateHazards(dt);
+    for (const s of this.slashes) s.t += dt;
+    if (this.slashes.length) this.slashes = this.slashes.filter(s => s.t < 0.32);
+    this.updatePickups(dt);
+    this.particles.update(dt);
+    this.floats.update(dt);
+
+    // 昼夜
+    this.nightT += dt;
+    if (this.nightT > 300) { this.nightT = 0; this.isNight = !this.isNight; this.banner(this.isNight ? '夜幕降临 · 毒蝎活跃' : '黎明'); }
+
+    // 补怪
+    this.spawnTimer += dt;
+    if (this.spawnTimer > 2.5) { this.spawnTimer = 0; this.topUpMobs(); }
+
+    this.cam.follow(p.x, p.y, dt);
+    if (this.eventT > 0) this.eventT -= dt;
+  }
+
+  topUpMobs() {
+    if (this.mobs.length > 72) return;
+    for (const r of F.REGIONS) {
+      if (!r.mobs) continue;
+      const cnt = this.mobs.filter(m => m.def && m.def.reg === r.id).length;
+      const target = 10;
+      if (cnt >= target) continue;
+      const id = F.Util.pick(r.mobs);
+      let x, y, tries = 0;
+      do {
+        x = r.x + F.Util.rand(60, r.w - 60);
+        y = r.y + F.Util.rand(60, r.h - 60);
+        tries++;
+      } while (F.Util.dist(x, y, -40, 1130) < 420 && tries < 12);
+      this.spawnMob(id, x, y);
+    }
+  }
+
+  movePlayer(dt) {
+    const p = this.player;
+    const mv = this.input.moveVector();
+    let vx = mv.x, vy = mv.y;
+    // 鼠标/触摸方向（无键盘时）
+    if (!vx && !vy && this.input.mouse.down) {
+      const w = this.cam.screenToWorld(this.input.mouse.x, this.input.mouse.y);
+      const a = Math.atan2(w.y - p.y, w.x - p.x);
+      if (F.Util.dist(w.x, w.y, p.x, p.y) > 14) { vx = Math.cos(a); vy = Math.sin(a); }
+    }
+    if (vx || vy) {
+      const sp = p.s.speed;
+      p.x += vx * sp * dt;
+      p.y += vy * sp * dt;
+      p.facing = Math.atan2(vy, vx);
+    }
+    // 区域边界（安全区除外）
+    const reg = F.regionAt(p.x, p.y);
+    p.region = reg;
+  }
+
+  /* ---------- 花瓣攻击 ---------- */
+  updatePetals(dt) {
+    const p = this.player;
+    if (p.dead) return;
+    p.angle += p.s.rot * dt;
+    const n = p.petals.length;
+    p.petalPos = [];
+
+    p.petals.forEach((inst, i) => {
+      const def = F.petal(inst.pid);
+      const baseAng = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
+      const radius = F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0);
+      const px = p.x + Math.cos(baseAng) * radius;
+      const py = p.y + Math.sin(baseAng) * radius;
+      p.petalPos.push({ x: px, y: py, ang: baseAng, inst });
+
+      inst.t += dt;
+      inst.cd = Math.max(0, inst.cd - dt);
+      for (const k in inst.cdMap) {
+        inst.cdMap[k] -= dt;
+        if (inst.cdMap[k] <= 0) delete inst.cdMap[k];
+      }
+
+      const mode = def.m;
+      const v = F.petalStats(inst);
+
+      // 近战类：每帧碰撞
+      if (['spin', 'status_poison', 'status_tear', 'status_grab', 'knockback', 'slow', 'lifesteal'].includes(mode) || def.t === 'attack' && mode === 'spin') {
+        for (const m of this.mobs) {
+          if (m.dead || inst.cdMap[m.uid] > 0) continue;
+          if (F.Util.dist(px, py, m.x, m.y) < F.C.PLAYER.petalRadius + m.r) {
+            inst.cdMap[m.uid] = def.cd;
+            this.hitMob(m, v.dmg || 10, inst, p);
+            if (v.dot) { m.poisonT = v.dotDur || 3; m.poisonDps = v.dot; }
+            if (v.vuln) { m.vulnT = 5; }
+            if (mode === 'knockback') { const a = Math.atan2(m.y - p.y, m.x - p.x); m.x += Math.cos(a) * 26; m.y += Math.sin(a) * 26; }
+            if (mode === 'slow') { m.slowT = 2; m.slowMul = 0.6; }
+            if (v.lifesteal) { p.hp = Math.min(p.maxHp, p.hp + (v.dmg || 10) * v.lifesteal); }
+            if (mode === 'status_grab') { m.stunT = 1; }
+            this.fxHit(px, py);
+            break;
+          }
+        }
+        return;
+      }
+
+      // 发射类
+      if (def.t !== 'attack') return;
+      if (inst.cd > 0) return;
+      const target = this.nearestMob(p.x, p.y, 420);
+      if (!target) return;
+
+      const a = Math.atan2(target.y - p.y, target.x - p.x);
+      inst.cd = def.cd;
+
+      switch (mode) {
+        case 'line': case 'pierce_line': case 'dart': case 'venom_shot': {
+          const sp = mode === 'dart' ? 620 : mode === 'pierce_line' ? 700 : 480;
+          this.projectiles.push(new F.Projectile({
+            x: px, y: py, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+            dmg: v.dmg, pierce: mode === 'pierce_line', r: 8,
+            color: F.RARITY[inst.rarity].c, owner: p, life: 1.6,
+            mode: mode === 'pierce_line' ? 'pierce' : 'line',
+            status: mode === 'venom_shot' ? 'venom' : null,
+            rarity: inst.rarity
+          }));
+          break;
+        }
+        case 'boom': {
+          this.projectiles.push(new F.Projectile({
+            x: px, y: py, vx: Math.cos(a) * 420, vy: Math.sin(a) * 420,
+            dmg: v.dmg, r: 9, color: '#ffb340', owner: p, life: 3,
+            mode: 'boom', rarity: inst.rarity
+          }));
+          break;
+        }
+        case 'nova': {
+          for (const m of this.mobs) {
+            if (F.Util.dist(p.x, p.y, m.x, m.y) < (v.radius || 70)) this.hitMob(m, v.dmg, inst, p);
+          }
+          this.particles.spawn(p.x, p.y, { n: 24, color: '#ff6ba8', spMax: 320 });
+          this.cam.shake = 6;
+          break;
+        }
+        case 'spore': {
+          this.hazards.push({ type: 'spore', x: target.x, y: target.y, t: 0, delay: v.delay || 1.5, r: v.radius || 60, dmg: v.dmg, owner: p });
+          this.projectiles.push(new F.Projectile({
+            x: px, y: py, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300,
+            dmg: 0, r: 6, color: '#63e6a8', owner: p, life: 0.6, mode: 'visual', rarity: inst.rarity
+          }));
+          break;
+        }
+        case 'scythe': {
+          const inArc = this.mobs.filter(m => {
+            const da = Math.abs(F.Util.angDiff(a, Math.atan2(m.y - p.y, m.x - p.x)));
+            return da < (v.arc || 90) * Math.PI / 180 / 2 && F.Util.dist(p.x, p.y, m.x, m.y) < 130;
+          });
+          for (const m of inArc) this.hitMob(m, v.dmg, inst, p);
+          this.slashes.push({ x: p.x, y: p.y, ang: a, t: 0, arc: v.arc || 90, color: '#b06bff' });
+          break;
+        }
+        case 'boulder': {
+          this.projectiles.push(new F.Projectile({
+            x: px, y: py, vx: Math.cos(a) * 320, vy: Math.sin(a) * 320,
+            dmg: v.dmg, r: 13, color: '#a08a6b', owner: p, life: 2.4, mode: 'boulder', rarity: inst.rarity
+          }));
+          break;
+        }
+        case 'homing': {
+          this.projectiles.push(new F.Projectile({
+            x: px, y: py, vx: Math.cos(a) * 300, vy: Math.sin(a) * 300,
+            dmg: v.dmg, r: 9, color: '#ffd166', owner: p, life: 4,
+            mode: 'homing', homing: true, target, rarity: inst.rarity
+          }));
+          break;
+        }
+      }
+    });
+  }
+
+  nearestMob(x, y, range) {
+    let best = null, bd = range * range;
+    for (const m of this.mobs) {
+      if (m.dead) continue;
+      const d = F.Util.dist2(x, y, m.x, m.y);
+      if (d < bd) { bd = d; best = m; }
+    }
+    return best;
+  }
+
+  hitMob(m, dmg, inst, p) {
+    const crit = Math.random() < p.s.crit;
+    const finalDmg = dmg * (crit ? F.C.CRIT_MULT : 1);
+    m.hurt(finalDmg, p, crit);
+    this.floats.add(m.x + F.Util.rand(-8, 8), m.y - m.r - 6,
+      Math.round(finalDmg) + (crit ? '!' : ''), crit ? '#ffe14d' : '#fff', crit ? 15 : 12);
+    if (p.s.lifesteal && finalDmg > 0) p.hp = Math.min(p.maxHp, p.hp + finalDmg * p.s.lifesteal * 0.35);
+  }
+
+  fxHit(x, y) {
+    if (Math.random() < 0.5) this.particles.spawn(x, y, { n: 3, color: '#fff', spMax: 90, spMin: 20 });
+  }
+
+  /* ---------- 弹道 ---------- */
+  updateProjectiles(dt) {
+    for (let i = this.projectiles.length - 1; i >= 0; i--) {
+      const pr = this.projectiles[i];
+      pr.update(dt, this.mobs);
+      let remove = pr.life <= 0;
+
+      if (!remove && pr.dmg > 0) {
+        for (const m of this.mobs) {
+          if (m.dead || pr.hitSet.has(m.uid)) continue;
+          if (pr.hits(m)) {
+            pr.hitSet.add(m.uid);
+            m.hurt(pr.dmg * F.RARITY[pr.rarity].mult, pr.owner);
+            this.floats.add(m.x, m.y - m.r - 4, Math.round(pr.dmg * F.RARITY[pr.rarity].mult), '#9fe8ff', 12);
+            if (pr.status === 'venom') { m.poisonT = 3; m.poisonDps = pr.dmg * 0.25; m.slowT = 2; m.slowMul = 0.6; }
+            this.fxHit(pr.x, pr.y);
+            if (!pr.pierce && pr.mode !== 'boom') { remove = true; break; }
+          }
+        }
+      }
+      if (remove) this.projectiles.splice(i, 1);
+    }
+  }
+
+  /* ---------- 危险区域 ---------- */
+  spawnWeb(x, y, ang) {
+    this.hazards.push({ type: 'web', x: x + Math.cos(ang) * 70, y: y + Math.sin(ang) * 70, t: 0, life: 8, r: 48, dmg: 6 });
+  }
+  spawnTrap(x, y, dmg) {
+    this.hazards.push({ type: 'trap', x, y, t: 0, life: 10, r: 55, dmg });
+  }
+  spawnSpore(x, y, tx, ty) {
+    const a = Math.atan2(ty - y, tx - x);
+    this.projectiles.push(new F.Projectile({
+      x, y, vx: Math.cos(a) * 240, vy: Math.sin(a) * 240, dmg: 0, r: 9,
+      color: '#63e6a8', life: 1.2, mode: 'visual'
+    }));
+    this.hazards.push({ type: 'spore', x: x + Math.cos(a) * 200, y: y + Math.sin(a) * 200, t: 0, delay: 1.5, r: 60, dmg: 35 });
+  }
+  spawnVenom(x, y, ang) {
+    this.projectiles.push(new F.Projectile({
+      x, y, vx: Math.cos(ang) * 260, vy: Math.sin(ang) * 260, dmg: 15, r: 7,
+      color: '#9dff6b', life: 2.6, mode: 'enemy', status: 'venom'
+    }));
+  }
+  spawnSword(x, y, ang) {
+    this.projectiles.push(new F.Projectile({
+      x, y, vx: Math.cos(ang) * 380, vy: Math.sin(ang) * 380, dmg: 18, r: 8,
+      color: '#ff5f7e', life: 1.4, mode: 'enemy'
+    }));
+  }
+  spawnSlash(x, y, ang) {
+    this.slashes.push({ x, y, ang, t: 0, arc: 90, color: '#ff6ba8' });
+  }
+  spawnPetalRain(x, y) {
+    this.hazards.push({ type: 'rain', x, y, t: 0, delay: 0.9, r: 40, dmg: 100 });
+  }
+  shockwave(x, y, r, dmg, p) {
+    this.hazards.push({ type: 'wave', x, y, t: 0, life: 0.5, r, dmg, hit: false });
+    this.particles.spawn(x, y, { n: 16, color: '#5ee7ff', spMax: 220 });
+  }
+  sandstorm() {
+    this.banner('沙暴 · 全场减速');
+    this.hazards.push({ type: 'sand', x: 0, y: 0, t: 0, life: 10, global: true });
+  }
+
+  updateHazards(dt) {
+    const p = this.player;
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const h = this.hazards[i];
+      h.t += dt;
+      if (h.global) {
+        if (h.t > h.life) this.hazards.splice(i, 1);
+        continue;
+      }
+      if (h.type === 'spore' || h.type === 'rain') {
+        if (h.t >= (h.delay || 1)) {
+          if (!p.dead && F.Util.dist(h.x, h.y, p.x, p.y) < h.r) p.takeDamage(h.dmg, null);
+          this.particles.spawn(h.x, h.y, { n: 18, color: h.type === 'rain' ? '#ff6ba8' : '#63e6a8', spMax: 240 });
+          this.hazards.splice(i, 1);
+        }
+        continue;
+      }
+      if (h.type === 'wave') {
+        if (!h.hit && !p.dead && F.Util.dist(h.x, h.y, p.x, p.y) < h.r) {
+          h.hit = true;
+          p.takeDamage(h.dmg, null);
+        }
+        if (h.t > h.life) this.hazards.splice(i, 1);
+        continue;
+      }
+      if (h.type === 'web' || h.type === 'trap') {
+        if (!p.dead && F.Util.dist(h.x, h.y, p.x, p.y) < h.r) {
+          if (h.type === 'web') { p.slowT = 0.3; }
+          if (h.type === 'trap' && h.t % 0.5 < dt) p.takeDamage(h.dmg * 0.12, null);
+        }
+        if (h.t > (h.life || 8)) this.hazards.splice(i, 1);
+      }
+    }
+  }
+
+  /* ---------- 掉落 ---------- */
+  updatePickups(dt) {
+    const p = this.player;
+    for (let i = this.pickups.length - 1; i >= 0; i--) {
+      const pk = this.pickups[i];
+      pk.update(dt);
+      if (p.dead) continue;
+      if (pk.canPick(p) && F.Util.dist(pk.x, pk.y, p.x, p.y) < 26) {
+        const inst = F.makePetal(pk.pid, pk.rarity);
+        p.equip(inst);
+        const def = F.petal(pk.pid);
+        this.floats.add(p.x, p.y - 30, `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 14);
+        this.particles.spawn(pk.x, pk.y, { n: 10, color: F.RARITY[pk.rarity].c, spMax: 160 });
+        this.pickups.splice(i, 1);
+      }
+    }
+  }
+
+  killMob(m, killer) {
+    this.kills++;
+    const p = this.player;
+    p.gainExp(Math.round(m.maxHp * 0.3));
+
+    const n = F.Util.randInt(F.C.DROP_COUNT[0], F.C.DROP_COUNT[1]) + (m.boss ? 3 : 0);
+    for (let i = 0; i < n; i++) {
+      const pid = F.pickByWeight(m.def.drop);
+      const rarity = F.rollRarity(p, m.def, F.petal(pid));
+      this.pickups.push(new F.Pickup(
+        m.x + F.Util.rand(-18, 18), m.y + F.Util.rand(-18, 18), pid, rarity, p.uid
+      ));
+    }
+    this.particles.spawn(m.x, m.y, { n: m.boss ? 40 : 12, color: '#ff8fa3', spMax: m.boss ? 300 : 180 });
+    if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); }
+  }
+
+  killPlayer(p, src) {
+    if (p.dead) return;
+    p.dead = true;
+    p.hp = 0;
+    p.respawnAt = this.t + F.C.PLAYER.respawnTime;
+    // 掉落 50% 未锁定花瓣（向下取整，至少留 1 片）
+    const droppable = p.petals.filter(x => !x.locked);
+    const dropCount = Math.min(droppable.length, Math.floor(p.petals.length / 2));
+    const shuffled = droppable.slice().sort(() => Math.random() - 0.5);
+    const dropping = shuffled.slice(0, dropCount);
+    p.petals = p.petals.filter(x => !dropping.includes(x));
+    for (const inst of dropping) {
+      this.pickups.push(new F.Pickup(
+        p.x + F.Util.rand(-60, 60), p.y + F.Util.rand(-60, 60),
+        inst.pid, inst.rarity, -1
+      ));
+    }
+    p.recompute();
+    this.particles.spawn(p.x, p.y, { n: 30, color: '#ff6b81', spMax: 260 });
+    this.banner('你凋零了 · ' + Math.ceil(F.C.PLAYER.respawnTime) + 's 后复活');
+  }
+
+  respawn() {
+    const p = this.player;
+    p.dead = false;
+    p.hp = p.maxHp * F.C.PLAYER.respawnHP;
+    p.x = -40; p.y = 1130;
+    p.invuln = 3; p.lastHurt = this.t - 10;
+    if (!p.petals.length) { p.equip(F.makePetal('p01', 'common')); p.recompute(); }
+    this.cam.x = p.x; this.cam.y = p.y;
+  }
+
+  banner(msg) {
+    this.eventMsg = msg; this.eventT = 3;
+    if (F.UI && F.UI.el && F.UI.el.banner) F.UI.banner(msg);
+  }
+
+  /* ---------- 合成 ---------- */
+  combine() {
+    const p = this.player;
+    const all = [...p.petals, ...p.inventory].filter(x => F.rIdx(x.rarity) < 10);
+    const byR = {};
+    for (const x of all) (byR[x.rarity] = byR[x.rarity] || []).push(x);
+    // 找最低档能凑 5 的
+    for (const r of F.RARITY_ORDER) {
+      const group = byR[r];
+      if (group && group.length >= 5) {
+        const use = group.slice(0, 5);
+        // 移除
+        for (const u of use) {
+          let i = p.petals.indexOf(u); if (i >= 0) { p.petals.splice(i, 1); continue; }
+          i = p.inventory.indexOf(u); if (i >= 0) p.inventory.splice(i, 1);
+        }
+        const nextR = F.RARITY_ORDER[F.rIdx(r) + 1];
+        if (Math.random() < 0.6) {
+          const inst = F.makePetal(use[0].pid, nextR);
+          p.equip(inst);
+          p.recompute();
+          this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`);
+        } else {
+          this.banner('合成失败 · 损失 2 片');
+        }
+        return true;
+      }
+    }
+    this.banner('没有可合成的 5 片同档花瓣');
+    return false;
+  }
+};
