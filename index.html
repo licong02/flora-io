@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -68,10 +68,23 @@
     <div class="whoami"><span id="accName">—</span><small id="accMeta"></small></div>
     <button id="accSave" class="close">立即保存</button>
     <div class="accrow">
+      <button id="accExport" class="ghost">导出存档码</button>
+      <button id="accImport" class="ghost">导入存档码</button>
+    </div>
+    <div class="accrow">
       <button id="accLogout" class="ghost">登出</button>
       <button id="accWipe" class="ghost danger">删除存档</button>
     </div>
-    <p class="note" style="margin-top:12px">关闭游戏窗口会自动保存；每 8 秒也会存一次。</p>
+    <p class="note" style="margin-top:12px">关闭游戏窗口会自动保存；每 8 秒也会存一次。<br>
+      换浏览器或换设备时，用「导出 / 导入存档码」把账号和进度搬过去。</p>
+    <div id="codeBox" class="hidden">
+      <p class="note" id="codeHint"></p>
+      <textarea id="codeText" spellcheck="false" autocomplete="off"></textarea>
+      <div class="accrow">
+        <button id="codeCopy" class="ghost">复制</button>
+        <button id="codeOk" class="ghost">完成</button>
+      </div>
+    </div>
   </div>
   <p class="note" style="opacity:.5;margin-top:14px;font-size:10.5px">
     账号与存档仅存于本机 localStorage，换设备或清除浏览器数据会丢失。</p>
@@ -116,15 +129,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=8"></script>
-<script src="js/account.js?v=8"></script>
-<script src="js/engine.js?v=8"></script>
-<script src="js/sfx.js?v=8"></script>
-<script src="js/entities.js?v=8"></script>
-<script src="js/mobs.js?v=8"></script>
-<script src="js/game.js?v=8"></script>
-<script src="js/render.js?v=8"></script>
-<script src="js/ui.js?v=8"></script>
-<script src="js/main.js?v=8"></script>
+<script src="js/data.js?v=9"></script>
+<script src="js/account.js?v=9"></script>
+<script src="js/engine.js?v=9"></script>
+<script src="js/sfx.js?v=9"></script>
+<script src="js/entities.js?v=9"></script>
+<script src="js/mobs.js?v=9"></script>
+<script src="js/game.js?v=9"></script>
+<script src="js/render.js?v=9"></script>
+<script src="js/ui.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
 </body>
 </html>

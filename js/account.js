@@ -120,6 +120,50 @@ F.Account = {
     try { return !!localStorage.getItem(this.SAVE_PREFIX + n); } catch (e) { return false; }
   },
 
+  /* ---------- 迁移码：换浏览器/换设备时把账号和存档一起搬过去 ----------
+     纯静态站没有服务端，只能由用户自己保管这段字符串。 */
+  exportCode() {
+    const name = this.current();
+    if (!name) return null;
+    const acc = this._accounts()[name];
+    if (!acc) return null;
+    const payload = { v: 1, a: acc, s: this.load() };
+    const bytes = new TextEncoder().encode(JSON.stringify(payload));
+    let bin = '';
+    for (const b of bytes) bin += String.fromCharCode(b);
+    return btoa(bin);
+  },
+
+  importCode(code) {
+    let payload;
+    try {
+      const bin = atob((code || '').trim().replace(/\s+/g, ''));
+      const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+      payload = JSON.parse(new TextDecoder().decode(bytes));
+    } catch (e) {
+      return { ok: false, msg: '这段码读不出来，可能复制不全' };
+    }
+    if (!payload || payload.v !== 1 || !payload.a || !payload.a.name) {
+      return { ok: false, msg: '不是花游的存档码' };
+    }
+    const a = payload.a;
+    if (!a.salt || !a.hash) return { ok: false, msg: '账号数据不完整' };
+    const acc = this._accounts();
+    const existed = !!acc[a.name];
+    acc[a.name] = {
+      name: a.name, salt: a.salt, hash: a.hash,
+      created: a.created || Date.now(), lastPlay: Date.now()
+    };
+    this._writeAccounts(acc);
+    if (payload.s) {
+      try { localStorage.setItem(this.SAVE_PREFIX + a.name, JSON.stringify(payload.s)); } catch (e) {}
+    }
+    try { localStorage.setItem(this.SESSION_KEY, a.name); } catch (e) {}
+    // 导入后马上要重载页面，别让 beforeunload 把当前这局的默认进度盖回去
+    this._noSave = true;
+    return { ok: true, name: a.name, existed };
+  },
+
   wipeSave() {
     const n = this.current();
     if (!n) return false;

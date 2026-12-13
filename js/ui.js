@@ -89,6 +89,50 @@ F.UI = {
       F.Account.logout();
       location.reload();
     };
+    // 迁移码：导出把账号+存档编成一段字符串，导入时写回本机
+    const codeBox = document.getElementById('codeBox');
+    const codeText = document.getElementById('codeText');
+    const codeHint = document.getElementById('codeHint');
+
+    document.getElementById('accExport').onclick = () => {
+      const code = F.Account.exportCode();
+      if (!code) { this.banner('先登录才能导出'); return; }
+      codeText.value = code;
+      codeText.readOnly = true;
+      codeHint.textContent = '复制这段码存好（备忘录 / 微信收藏都行）。换设备时点「导入存档码」粘进来，账号和进度都会回来。';
+      codeBox.classList.remove('hidden');
+      codeText.focus(); codeText.select();
+    };
+
+    document.getElementById('accImport').onclick = () => {
+      codeText.value = '';
+      codeText.readOnly = false;
+      codeHint.textContent = '把之前导出的存档码粘贴到这里，点「完成」。会覆盖本机同名账号。';
+      codeBox.classList.remove('hidden');
+      codeText.focus();
+    };
+
+    document.getElementById('codeCopy').onclick = async () => {
+      const v = codeText.value;
+      if (!v) return;
+      try {
+        await navigator.clipboard.writeText(v);
+        this.banner('已复制到剪贴板');
+      } catch (e) {
+        codeText.focus(); codeText.select();
+        try { document.execCommand('copy'); this.banner('已复制'); }
+        catch (e2) { this.banner('复制失败，请手动选中复制'); }
+      }
+    };
+
+    document.getElementById('codeOk').onclick = () => {
+      if (codeText.readOnly) { codeBox.classList.add('hidden'); return; }
+      const r = F.Account.importCode(codeText.value);
+      if (!r.ok) { this.banner(r.msg); return; }
+      this.banner((r.existed ? '已覆盖本机同名账号' : '导入成功') + '，正在重新载入…');
+      setTimeout(() => location.reload(), 800);
+    };
+
     document.getElementById('accWipe').onclick = () => {
       if (!confirm('删除这个账号的存档？当前等级和花瓣会全部丢失。')) return;
       F.Account.wipeSave();
@@ -97,7 +141,7 @@ F.UI = {
     };
 
     addEventListener('beforeunload', () => {
-      if (F.Account.current()) F.Account.save(this.g.collectSave());
+      if (F.Account.current() && !F.Account._noSave) F.Account.save(this.g.collectSave());
     });
 
     this.refreshUser();
@@ -236,7 +280,7 @@ F.UI = {
     // 自动存档：每 8 秒一次，死亡瞬间补存一次
     if (F.Account.current()) {
       this._saveT = (this._saveT || 0) + dt;
-      if (this._saveT > 8) { this._saveT = 0; this.doSave(false); }
+      if (this._saveT > 8 && !F.Account._noSave) { this._saveT = 0; this.doSave(false); }
       if (p.dead && !this._wasDead) { this._wasDead = true; this.doSave(false); }
       if (!p.dead) this._wasDead = false;
     }

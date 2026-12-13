@@ -119,6 +119,13 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 .whoami span{font-size:17px;font-weight:800;color:#5ee7ff;letter-spacing:.02em}
 .whoami small{font-size:11px;color:#7f93ad}
 .accrow{display:flex;gap:9px;margin-top:10px}
+#codeBox{margin-top:12px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1)}
+#codeText{width:100%;height:88px;box-sizing:border-box;border-radius:10px;
+  border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);
+  color:#c8d6e8;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:10.5px;line-height:1.5;padding:9px 11px;resize:none;outline:none;
+  word-break:break-all}
+#codeText:focus{border-color:rgba(94,231,255,.55)}
 .panel button.ghost{flex:1;padding:10px;border-radius:10px;cursor:pointer;font-family:inherit;
   font-size:12.5px;font-weight:700;background:rgba(255,255,255,.05);color:#9fb0c6;
   border:1px solid rgba(255,255,255,.12);transition:all .15s}
