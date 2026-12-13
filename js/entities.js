@@ -116,6 +116,39 @@ F.Player = class {
     return true;
   }
 
+  /* 手动切换：从背包装备一片（槽满则与指定槽位交换，默认换战力最低的） */
+  equipFromBag(uid, slotIdx) {
+    const i = this.inventory.findIndex(x => String(x.uid) === String(uid));
+    if (i < 0) return false;
+    const inst = this.inventory.splice(i, 1)[0];
+    if (this.petals.length < this.slots) {
+      this.petals.push(inst);
+    } else {
+      let k = slotIdx;
+      if (k == null || k < 0 || k >= this.petals.length) {
+        k = 0;
+        for (let j = 1; j < this.petals.length; j++) {
+          if (this.score(this.petals[j]) < this.score(this.petals[k])) k = j;
+        }
+      }
+      this.inventory.push(this.petals[k]);
+      this.petals[k] = inst;
+    }
+    this.recompute();
+    if (this.hp > this.maxHp) this.hp = this.maxHp;
+    return true;
+  }
+
+  /* 手动切换：卸下槽位里的花瓣回背包 */
+  unequip(uid) {
+    const i = this.petals.findIndex(x => String(x.uid) === String(uid));
+    if (i < 0) return false;
+    this.inventory.push(this.petals.splice(i, 1)[0]);
+    this.recompute();
+    if (this.hp > this.maxHp) this.hp = this.maxHp;
+    return true;
+  }
+
   takeDamage(dmg, source) {
     if (this.dead || this.invuln > 0) return;
     const reg = F.regionAt(this.x, this.y);

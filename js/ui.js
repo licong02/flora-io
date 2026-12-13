@@ -28,6 +28,19 @@ F.UI = {
     document.getElementById('btnCombine').onclick = () => g.combine();
     document.getElementById('btnBag').onclick = () => this.toggleBag();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
+    // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
+    this.el.baglist.onclick = ev => {
+      const row = ev.target.closest('.bagrow');
+      if (!row || !row.dataset.uid) return;
+      const p = this.g.player;
+      const ok = row.dataset.eq === '1'
+        ? p.unequip(row.dataset.uid)
+        : p.equipFromBag(row.dataset.uid);
+      if (!ok) return;
+      this._slotKey = '';
+      this.renderBag();
+      if (F.SFX) F.SFX.pickup();
+    };
     addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
       if (k === 'c') g.combine();
@@ -47,16 +60,30 @@ F.UI = {
   renderBag() {
     const g = this.g, p = g.player;
     const items = [...p.petals.map(x => ({ ...x, eq: true })), ...p.inventory.map(x => ({ ...x, eq: false }))];
-    this.el.bagcount.textContent = `${items.length} 片`;
+    this.el.bagcount.textContent = `${items.length} 片 · 槽位 ${p.petals.length}/${p.slots}`;
+    const statOf = v => {
+      if (v.dmg) return `伤害 ${Math.round(v.dmg * 10) / 10}`;
+      if (v.armor) return `护甲 ${Math.round(v.armor * 100)}%`;
+      if (v.regen) return `回血 ${v.regen}/s`;
+      if (v.speed) return `速度 +${v.speed}`;
+      return '';
+    };
     const rows = items.map(it => {
       const def = F.petal(it.pid);
       const R = F.RARITY[it.rarity];
-      return `<div class="bagrow">
-        <span class="nm">${def.n}${it.eq ? ' · 装备中' : ''}</span>
-        <span class="rt" style="color:${R.c}">${R.cn} ×${R.mult}</span>
+      const v = F.petalStats(it);
+      const durPct = Math.round(100 * it.dur / it.maxDur);
+      return `<div class="bagrow${it.eq ? ' eq' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}">
+        <span class="dot" style="background:${R.c};box-shadow:0 0 8px ${R.c}66"></span>
+        <span class="nm">${def.n}</span>
+        <span class="rt" style="color:${R.c}">${R.cn}</span>
+        <span class="st">${statOf(v)}</span>
+        <span class="du">${it.eq ? durPct + '%' : '—'}</span>
+        <span class="act">${it.eq ? '卸下' : '装备'}</span>
       </div>`;
     }).join('');
-    this.el.baglist.innerHTML = rows || '<div class="bagrow"><span class="nm">背包空空</span></div>';
+    this.el.baglist.innerHTML = (rows || '<div class="bagrow"><span class="nm">背包空空</span></div>')
+      + '<div class="baghint">点击「装备」的花瓣即刻上阵；点击「卸下」收回背包</div>';
   },
 
   banner(text) {
