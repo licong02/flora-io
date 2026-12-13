@@ -33,6 +33,7 @@ F.UI = {
       if (k === 'c') g.combine();
       if (k === 'b') this.toggleBag();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
+      if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');
       if (k === 'escape') { this.el.bag.classList.add('hidden'); this.el.help.classList.add('hidden'); }
     });
   },
@@ -80,25 +81,43 @@ F.UI = {
     e.reg.textContent = p.region ? p.region.n : '荒野';
     e.kills.textContent = g.kills;
 
-    // 花瓣槽
-    const slots = p.slots;
-    let html = '';
-    for (let i = 0; i < slots; i++) {
-      const it = p.petals[i];
-      if (it) {
-        const col = F.RARITY[it.rarity].c;
-        const legend = F.rIdx(it.rarity) >= 4 ? ' legend' : '';
-        html += `<div class="slot${legend}" title="${F.petal(it.pid).n} · ${F.RARITY[it.rarity].cn}">
-          <span class="dot" style="background:${col};box-shadow:0 0 8px ${col}"></span></div>`;
-      } else {
-        html += `<div class="slot empty"></div>`;
+    // 花瓣槽：结构只在集合变化时重建，耐久条每帧只改 transform（避免 60fps 重排整块 DOM）
+    const key = p.petals.map(x => x.uid).join(',') + '|' + p.inventory.length + '|' + p.slots;
+    if (key !== this._slotKey) {
+      this._slotKey = key;
+      let html = '';
+      for (let i = 0; i < p.slots; i++) {
+        const it = p.petals[i];
+        if (it) {
+          const col = F.RARITY[it.rarity].c;
+          const legend = F.rIdx(it.rarity) >= 4 ? ' legend' : '';
+          html += `<div class="slot${legend}">
+              <span class="dot" style="background:${col};box-shadow:0 0 8px ${col}"></span>
+              <i class="dur"></i></div>`;
+        } else {
+          html += `<div class="slot empty"></div>`;
+        }
       }
+      if (p.inventory.length) {
+        html += `<div class="slot"><span class="dot" style="background:#6b7a94"></span>
+          <span class="cnt">+${p.inventory.length}</span></div>`;
+      }
+      e.petals.innerHTML = html;
+      this._durEls = [...e.petals.querySelectorAll('.dur')];
+      this._dotEls = [...e.petals.querySelectorAll('.slot .dot')];
     }
-    if (p.inventory.length) {
-      html += `<div class="slot"><span class="dot" style="background:#6b7a94"></span>
-        <span class="cnt">+${p.inventory.length}</span></div>`;
+    // 每帧刷新耐久条
+    const durs = this._durEls || [];
+    const dots = this._dotEls || [];
+    for (let i = 0; i < durs.length; i++) {
+      const it = p.petals[i];
+      if (!it) continue;
+      const recharging = it.recharge > 0;
+      const dr = recharging ? 0 : Math.max(0, it.dur) / Math.max(1, it.maxDur);
+      durs[i].style.transform = `scaleX(${dr})`;
+      durs[i].style.background = dr > 0.5 ? '#7EEF6D' : dr > 0.25 ? '#FFE65D' : '#DE1F1F';
+      if (dots[i]) dots[i].style.opacity = recharging ? 0.22 : 1;
     }
-    e.petals.innerHTML = html;
 
     // 死亡
     if (p.dead) {

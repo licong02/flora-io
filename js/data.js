@@ -26,18 +26,19 @@ F.expFor = n => Math.floor(F.C.EXP_BASE * Math.pow(n, F.C.EXP_POW));
 
 /* ---------- 稀有度 11 档 ---------- */
 F.RARITY_ORDER = ['common','unusual','rare','epic','legendary','mythic','ultra','super','hyper','omega','unique'];
+/* 配色取自 florr.io 官方 colors.txt，便于一眼识别品质 */
 F.RARITY = {
-  common:    { i:0,  mult:1.0,  drop:1.0,    c:'#c9d4e3', cn:'普通' },
-  unusual:   { i:1,  mult:1.5,  drop:0.15,   c:'#63e6a8', cn:'少见' },
-  rare:      { i:2,  mult:2.2,  drop:0.04,   c:'#4aa8ff', cn:'稀有' },
-  epic:      { i:3,  mult:3.2,  drop:0.008,  c:'#b06bff', cn:'史诗' },
-  legendary: { i:4,  mult:4.5,  drop:0.0015, c:'#ffb340', cn:'传说' },
-  mythic:    { i:5,  mult:6.0,  drop:0.0002, c:'#ff5f7e', cn:'神话' },
-  ultra:     { i:6,  mult:8.0,  drop:0.00003,c:'#ff3df0', cn:'超维' },
-  super:     { i:7,  mult:10.5, drop:0,      c:'#ffe14d', cn:'超级' },
-  hyper:     { i:8,  mult:13.0, drop:0,      c:'#00fff0', cn:'极耀' },
-  omega:     { i:9,  mult:16.0, drop:0,      c:'#9d6bff', cn:'欧米伽' },
-  unique:    { i:10, mult:20.0, drop:0,      c:'#ffffff', cn:'唯一' }
+  common:    { i:0,  mult:1.0,  drop:1.0,    c:'#7EEF6D', cn:'普通' },
+  unusual:   { i:1,  mult:1.5,  drop:0.15,   c:'#FFE65D', cn:'少见' },
+  rare:      { i:2,  mult:2.2,  drop:0.04,   c:'#4D52E3', cn:'稀有' },
+  epic:      { i:3,  mult:3.2,  drop:0.008,  c:'#861FDE', cn:'史诗' },
+  legendary: { i:4,  mult:4.5,  drop:0.0015, c:'#DE1F1F', cn:'传说' },
+  mythic:    { i:5,  mult:6.0,  drop:0.0002, c:'#1FDBDE', cn:'神话' },
+  ultra:     { i:6,  mult:8.0,  drop:0.00003,c:'#FF2B75', cn:'超维' },
+  super:     { i:7,  mult:10.5, drop:0,      c:'#2BFFA3', cn:'超级' },
+  hyper:     { i:8,  mult:13.0, drop:0,      c:'#EEEEEE', cn:'极耀' },
+  omega:     { i:9,  mult:16.0, drop:0,      c:'#FFE763', cn:'欧米伽' },
+  unique:    { i:10, mult:20.0, drop:0,      c:'#555555', cn:'唯一' }
 };
 F.rIdx = r => (F.RARITY[r] ? F.RARITY[r].i : 0);
 F.rName = r => (F.RARITY[r] ? F.RARITY[r].cn : r);
@@ -176,6 +177,22 @@ F.pickByWeight = table => {
   for (const [id, w] of table) { r -= w; if (r <= 0) return id; }
   return table[0][0];
 };
+
+/* ---------- 花瓣耐久（参考 florr.io 的 durability） ----------
+   耐久随稀有度倍增；碰撞时花瓣自身也会受伤，越残缺打出的伤害越低。 */
+F.petalDurBase = def => {
+  if (def.dur) return def.dur;
+  if (def.t === 'defense') return 140;
+  if (def.t === 'support') return 90;
+  if (def.m === 'spin' || def.t === 'attack') return 70;
+  return 70;
+};
+F.petalMaxDur = inst => {
+  const def = F.petal(inst.pid);
+  return Math.round(F.petalDurBase(def) * F.RARITY[inst.rarity].mult);
+};
+/* 耐久残量对伤害的衰减：满耐久 100%，见底 35% */
+F.durFactor = inst => 0.55 + 0.45 * Math.max(0, inst.dur) / Math.max(1, inst.maxDur);
 
 /* 花瓣实例的最终数值 */
 F.petalStats = inst => {

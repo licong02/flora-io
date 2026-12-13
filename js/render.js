@@ -73,7 +73,7 @@ F.Render = {
       ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
       // 区域名
-      ctx.fillStyle = 'rgba(255,255,255,0.16)';
+      ctx.fillStyle = 'rgba(255,255,255,0.24)';
       ctx.font = '700 12px -apple-system,"PingFang SC",sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText(r.n, (tl.x + br.x) / 2, tl.y + 26);
@@ -353,36 +353,36 @@ F.Render = {
     // 光晕
     F.Draw.glow(ctx, s.x, s.y, R * 3.2, '#5ee7ff', 0.22);
 
-    // 花瓣
+    // 花瓣（耐久越低越小、越暗；充能中不绘制）
     const n = p.petals.length;
     p.petals.forEach((inst, i) => {
+      if (inst.recharge > 0) return;
       const a = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
       const def = F.petal(inst.pid);
-      const rr = F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0);
+      const rr = F.C.PLAYER.orbitRadius;
       const px = s.x + Math.cos(a) * rr;
       const py = s.y + Math.sin(a) * rr;
       const col = F.RARITY[inst.rarity].c;
+      const dr = inst.maxDur ? Math.max(0, inst.dur) / inst.maxDur : 1;
+      const sc = 0.5 + 0.5 * dr;
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(a);
+      ctx.globalAlpha = 0.55 + 0.45 * dr;
       ctx.fillStyle = col;
-      if (['p17','p18','p19','p20','p21','p22','p23','p24'].includes(inst.pid)) {
-        F.Draw.poly(ctx, 0, 0, 7, 6, 0);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.2; ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.ellipse(0, 0, 9, 4.6, 0, 0, 6.28); ctx.fill();
-        ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.beginPath(); ctx.ellipse(-2, -1.4, 3.2, 1.5, 0, 0, 6.28); ctx.fill();
-      }
-      if (F.rIdx(inst.rarity) >= 3) {
-        ctx.strokeStyle = col; ctx.lineWidth = 1.5;
-        ctx.globalAlpha = 0.8;
-        ctx.beginPath(); ctx.ellipse(0, 0, 11, 6, 0, 0, 6.28); ctx.stroke();
-        ctx.globalAlpha = 1;
-      }
+      ctx.shadowColor = col; ctx.shadowBlur = 6 + 10 * dr;
+      this.petalShape(ctx, def, sc);
       ctx.restore();
+      // 高稀有度外环
+      if (F.rIdx(inst.rarity) >= 3) {
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        ctx.strokeStyle = col; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.ellipse(px, py, 12 * sc, 8 * sc, a, 0, 6.28); ctx.stroke();
+        ctx.restore();
+      }
     });
+    ctx.globalAlpha = 1;
 
     // 本体
     ctx.save();
@@ -404,6 +404,51 @@ F.Render = {
       ctx.beginPath(); ctx.arc(s.x, s.y, R + 6, 0, 6.28); ctx.stroke();
     }
     ctx.globalAlpha = 1;
+  },
+
+  /* 按花瓣类型区分外形：攻击=尖刺/箭，防御=壳，辅助=叶，特殊=星 */
+  petalShape(ctx, def, sc) {
+    const m = def.m, t = def.t;
+    if (t === 'defense') {
+      F.Draw.poly(ctx, 0, 0, 8 * sc, 6, 0);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      return;
+    }
+    if (t === 'support') {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9.5 * sc, 6 * sc, 0, 0, 6.28);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.beginPath();
+      ctx.ellipse(-2 * sc, -1.5 * sc, 3.4 * sc, 1.6 * sc, 0, 0, 6.28);
+      ctx.fill();
+      return;
+    }
+    if (t === 'special') {
+      F.Draw.poly(ctx, 0, 0, 10 * sc, 5, -Math.PI / 2);
+      ctx.fill();
+      return;
+    }
+    // attack
+    if (['line', 'pierce_line', 'dart', 'boom', 'homing', 'boulder'].includes(m)) {
+      ctx.beginPath();
+      ctx.moveTo(10 * sc, 0);
+      ctx.lineTo(0, 5 * sc);
+      ctx.lineTo(-7 * sc, 0);
+      ctx.lineTo(0, -5 * sc);
+      ctx.closePath();
+      ctx.fill();
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(11 * sc, 0);
+    ctx.lineTo(-6 * sc, 5 * sc);
+    ctx.lineTo(-6 * sc, -5 * sc);
+    ctx.closePath();
+    ctx.fill();
   },
 
   vignette(g) {

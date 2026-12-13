@@ -54,6 +54,12 @@ F.Mob = class {
 
   update(dt, p) {
     if (this.dead) return;
+    // 脱战：玩家跑远了就放弃（florr 手感，避免被无限追着磨血）
+    if (!this.boss && this.aggro) {
+      const dToP = Math.hypot(p.x - this.x, p.y - this.y);
+      if (dToP > 460 && this.t - this.lastHurt > 3) this.aggro = false;
+      if (dToP > 900) this.aggro = false;
+    }
     // 区域牵制：离家太远就返回（Boss 放宽）
     const homeD = Math.hypot(this.x - this.spawnX, this.y - this.spawnY);
     const leash = this.boss ? 900 : 380;

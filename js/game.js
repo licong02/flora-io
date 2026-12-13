@@ -34,6 +34,8 @@ F.Game = class {
     this.player = new F.Player(-40, 1130);
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     // 起始花瓣
+    // 起始配置参考 florr.io：给满起始槽位，纯输出为主 + 一片甲壳
+    this.player.equip(F.makePetal('p01', 'common'));
     this.player.equip(F.makePetal('p01', 'common'));
     this.player.equip(F.makePetal('p02', 'common'));
     this.player.equip(F.makePetal('p17', 'common'));
@@ -92,6 +94,15 @@ F.Game = class {
       }
       if (p.bubbleReady > 0) p.bubbleReady -= dt;
       if (p.invuln > 0) p.invuln -= dt;
+      if (p.iframe > 0) p.iframe -= dt;
+      // 回到安全区自动修花（耐久 1.5 秒回满），鼓励回城补给
+      const inSafe = p.region && p.region.safe;
+      if (inSafe) {
+        for (const inst of p.petals) {
+          if (inst.recharge > 0) { inst.recharge -= dt * 2; continue; }
+          if (inst.dur < inst.maxDur) inst.dur = Math.min(inst.maxDur, inst.dur + inst.maxDur * dt / 1.5);
+        }
+      }
       if (p.hitFlash > 0) p.hitFlash -= dt;
     }
 
@@ -167,6 +178,13 @@ F.Game = class {
 
     p.petals.forEach((inst, i) => {
       const def = F.petal(inst.pid);
+      if (!inst.maxDur) { inst.maxDur = F.petalMaxDur(inst); inst.dur = inst.maxDur; }
+      // 耐久归零 → 收拢充能，期间不可见也不攻击（参考 florr 的 petal respawn）
+      if (inst.recharge > 0) {
+        inst.recharge -= dt;
+        if (inst.recharge <= 0) inst.dur = inst.maxDur;
+        return;
+      }
       const baseAng = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
       const radius = F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0);
       const px = p.x + Math.cos(baseAng) * radius;
@@ -189,13 +207,14 @@ F.Game = class {
           if (m.dead || inst.cdMap[m.uid] > 0) continue;
           if (F.Util.dist(px, py, m.x, m.y) < F.C.PLAYER.petalRadius + m.r) {
             inst.cdMap[m.uid] = def.cd;
-            this.hitMob(m, v.dmg || 10, inst, p);
+            this.hitMob(m, (v.dmg || 10) * F.durFactor(inst), inst, p);
             if (v.dot) { m.poisonT = v.dotDur || 3; m.poisonDps = v.dot; }
             if (v.vuln) { m.vulnT = 5; }
             if (mode === 'knockback') { const a = Math.atan2(m.y - p.y, m.x - p.x); m.x += Math.cos(a) * 26; m.y += Math.sin(a) * 26; }
             if (mode === 'slow') { m.slowT = 2; m.slowMul = 0.6; }
             if (v.lifesteal) { p.hp = Math.min(p.maxHp, p.hp + (v.dmg || 10) * v.lifesteal); }
             if (mode === 'status_grab') { m.stunT = 1; }
+            this.wearPetal(inst, m);
             this.fxHit(px, py);
             break;
           }
@@ -291,9 +310,30 @@ F.Game = class {
     const crit = Math.random() < p.s.crit;
     const finalDmg = dmg * (crit ? F.C.CRIT_MULT : 1);
     m.hurt(finalDmg, p, crit);
+    if (F.SFX) F.SFX.hit();
     this.floats.add(m.x + F.Util.rand(-8, 8), m.y - m.r - 6,
       Math.round(finalDmg) + (crit ? '!' : ''), crit ? '#ffe14d' : '#fff', crit ? 15 : 12);
     if (p.s.lifesteal && finalDmg > 0) p.hp = Math.min(p.maxHp, p.hp + finalDmg * p.s.lifesteal * 0.35);
+  }
+
+  /* 花瓣承受伤害（florr 式耐久）：甲壳类更耐打，攻击型被打得快 */
+  wearPetal(inst, m) {
+    const def = F.petal(inst.pid);
+    const k = def.t === 'defense' ? 0.18 : def.m === 'spin' ? 0.5 : 0.38;
+    this.damagePetal(inst, Math.max(1, (m.dmg || 5) * k));
+  }
+
+  damagePetal(inst, amount) {
+    const def = F.petal(inst.pid);
+    inst.dur -= amount;
+    if (inst.dur <= 0) {
+      inst.dur = 0;
+      inst.recharge = (def.cd || 1) * 2.5 + 1.2;
+      const p = this.player;
+      this.floats.add(p.x, p.y - 36, '花瓣碎裂', F.RARITY[inst.rarity].c, 12);
+      this.particles.spawn(p.x, p.y, { n: 9, color: F.RARITY[inst.rarity].c, spMax: 170 });
+      if (F.SFX) F.SFX.crack();
+    }
   }
 
   fxHit(x, y) {
@@ -415,6 +455,7 @@ F.Game = class {
         this.floats.add(p.x, p.y - 30, `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 14);
         this.particles.spawn(pk.x, pk.y, { n: 10, color: F.RARITY[pk.rarity].c, spMax: 160 });
         this.pickups.splice(i, 1);
+        if (F.SFX) F.SFX.pickup();
       }
     }
   }
@@ -433,6 +474,7 @@ F.Game = class {
       ));
     }
     this.particles.spawn(m.x, m.y, { n: m.boss ? 40 : 12, color: '#ff8fa3', spMax: m.boss ? 300 : 180 });
+    if (F.SFX) m.boss ? F.SFX.boss() : F.SFX.kill();
     if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); }
   }
 
@@ -455,6 +497,7 @@ F.Game = class {
     }
     p.recompute();
     this.particles.spawn(p.x, p.y, { n: 30, color: '#ff6b81', spMax: 260 });
+    if (F.SFX) F.SFX.death();
     this.banner('你凋零了 · ' + Math.ceil(F.C.PLAYER.respawnTime) + 's 后复活');
   }
 

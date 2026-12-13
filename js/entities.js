@@ -26,6 +26,7 @@ F.Player = class {
     this.invuln = 0;
     this.shieldHp = 0;
     this.bubbleReady = 0;
+    this.iframe = 0;
     this.laststandUsed = false;
     this.hitFlash = 0;
     this.recompute();
@@ -84,6 +85,7 @@ F.Player = class {
       if (F.game) {
         F.game.floats.add(this.x, this.y - 30, 'LV ' + this.level, '#ffe14d', 16);
         F.game.particles.spawn(this.x, this.y, { n: 18, color: '#ffe14d', spMax: 200 });
+        if (F.SFX) F.SFX.levelup();
       }
     }
   }
@@ -112,6 +114,24 @@ F.Player = class {
     if (this.dead || this.invuln > 0) return;
     const reg = F.regionAt(this.x, this.y);
     if (reg && reg.safe) return;   // 安全区免伤
+    // 受击硬直：同一次接触窗口内的多段伤害只吃一次（参考 florr 的花瓣挡伤节奏）
+    if (this.iframe > 0) return;
+    this.iframe = 0.22;
+    if (F.SFX) F.SFX.hurt();
+
+    // 花瓣格挡（florr 核心）：朝向攻击来源的花瓣先承受伤害并损耗耐久
+    if (source && typeof source.x === 'number' && this.petalPos && this.petalPos.length) {
+      const angToSrc = Math.atan2(source.y - this.y, source.x - this.x);
+      for (const pp of this.petalPos) {
+        const inst = pp.inst;
+        if (!inst || inst.recharge > 0) continue;
+        if (Math.abs(F.Util.angDiff(angToSrc, pp.ang)) > 0.7) continue;
+        if (F.game && F.game.damagePetal) F.game.damagePetal(inst, dmg * 1.2);
+        dmg *= 0.3;
+        if (F.game) F.game.floats.add(this.x, this.y - 26, '格挡', '#7EEF6D', 11);
+        break;
+      }
+    }
     if (this.s.dodge && Math.random() < this.s.dodge) {
       F.game.floats.add(this.x, this.y - 20, 'MISS', '#9fe8ff', 13);
       return;
@@ -142,7 +162,12 @@ F.Player = class {
 };
 
 /* =================== 花瓣实例 =================== */
-F.makePetal = (pid, rarity) => ({ uid: UID++, pid, rarity, cdMap: {}, cd: 0, t: 0, shrink: 0 });
+F.makePetal = (pid, rarity) => {
+  const inst = { uid: UID++, pid, rarity, cdMap: {}, cd: 0, t: 0, shrink: 0, recharge: 0 };
+  inst.maxDur = F.petalMaxDur(inst);
+  inst.dur = inst.maxDur;
+  return inst;
+};
 
 /* =================== 弹道 =================== */
 F.Projectile = class {

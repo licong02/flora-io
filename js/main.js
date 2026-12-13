@@ -3,6 +3,7 @@
    ========================================================= */
 (() => {
   const canvas = document.getElementById('c');
+  F.SFX.init();
   const g = new F.Game(canvas);
   g.reset();
   F.UI.init(g);
