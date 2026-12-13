@@ -153,11 +153,12 @@ F.petal = id => F.PETALS.find(p => p.id === id);
 /* 以花冠核心为原点，x 向右、y 向下 */
 F.REGIONS = [
   { id:'village', n:'安全区·花之村庄', x:-260, y:1000, w:520, h:260, lv:[1,60], safe:true, bg:'#2a3b2e' },
+  /* 区域必须互不重叠：重叠会让湿地螳螂刷进草原，也会让 regionAt 判错 */
   { id:'meadow',  n:'晨曦草原', x:-600,  y:200,  w:1200, h:1200, lv:[1,12],  bg:'#2f4a2e', mobs:['ant','ladybug','bee','hopper','butterfly','mole'] },
-  { id:'forest',  n:'幽暗森林', x:-1400, y:-1200,w:1600, h:1600, lv:[10,25], bg:'#1b2b24', mobs:['beetle','hornet','spider','moth','centipede','treant'], dark:0.3 },
-  { id:'wetland', n:'幽谷湿地', x:-1200, y:200,  w:1400, h:1400, lv:[20,35], bg:'#1e3540', mobs:['frog','strider','leech','dragonfly','mantis'] },
+  { id:'forest',  n:'幽暗森林', x:-1400, y:-1400,w:900,  h:1600, lv:[10,25], bg:'#1b2b24', mobs:['beetle','hornet','spider','moth','centipede','treant'], dark:0.3 },
+  { id:'wetland', n:'幽谷湿地', x:-1400, y:200,  w:800,  h:1400, lv:[20,35], bg:'#1e3540', mobs:['frog','strider','leech','dragonfly','mantis'] },
   { id:'desert',  n:'烈日沙漠', x:600,   y:-1200,w:1800, h:1800, lv:[30,45], bg:'#4a3d24', mobs:['scorpion','rollbeetle','snake','vulture','antlion'] },
-  { id:'core',    n:'花冠核心', x:-500,  y:-500, w:1000, h:1000, lv:[40,60], bg:'#33203a', mobs:['vine','guard','prisma','carnivore'] }
+  { id:'core',    n:'花冠核心', x:-500,  y:-700, w:1000, h:900,  lv:[40,60], bg:'#33203a', mobs:['vine','guard','prisma','carnivore'] }
 ];
 
 F.regionAt = (x, y) => {

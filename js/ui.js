@@ -161,7 +161,7 @@ F.UI = {
   drawMinimap() {
     const g = this.g, p = g.player, ctx = this.miniCtx;
     const S = this.el.mini.width;
-    const W = 4200, Hh = 3600, ox = -1500, oy = -1300;
+    const W = 4000, Hh = 3200, ox = -1500, oy = -1500;
     ctx.clearRect(0, 0, S, S);
     const sc = S / Math.max(W, Hh);
 
