@@ -15,24 +15,38 @@ F.Util = {
 };
 
 F.Camera = class {
-  constructor() { this.x = 0; this.y = 0; this.zoom = 1; this.w = 0; this.h = 0; this.shake = 0; }
+  constructor() {
+    this.x = 0; this.y = 0; this.zoom = 1.2; this.w = 0; this.h = 0;
+    this.shake = 0; this.sx = 0; this.sy = 0; this.shakeT = 0;
+  }
   follow(tx, ty, dt) {
     this.x = F.Util.lerp(this.x, tx, Math.min(1, dt * 6));
     this.y = F.Util.lerp(this.y, ty, Math.min(1, dt * 6));
-    if (this.shake > 0) this.shake = Math.max(0, this.shake - dt * 30);
+    if (this.shake > 0) {
+      this.shake = Math.max(0, this.shake - dt * 30);
+      // 每帧只抖一次：同一帧内所有物体必须共用同一偏移，否则相互错位
+      this.shakeT += dt;
+      if (this.shakeT > 0.03) {
+        this.shakeT = 0;
+        this.sx = F.Util.rand(-this.shake, this.shake);
+        this.sy = F.Util.rand(-this.shake, this.shake);
+      }
+    } else { this.sx = 0; this.sy = 0; }
   }
   worldToScreen(x, y) {
     return {
-      x: (x - this.x) * this.zoom + this.w / 2 + (this.shake ? F.Util.rand(-this.shake, this.shake) : 0),
-      y: (y - this.y) * this.zoom + this.h / 2 + (this.shake ? F.Util.rand(-this.shake, this.shake) : 0)
+      x: (x - this.x) * this.zoom + this.w / 2 + this.sx,
+      y: (y - this.y) * this.zoom + this.h / 2 + this.sy
     };
   }
   screenToWorld(sx, sy) {
     return { x: (sx - this.w / 2) / this.zoom + this.x, y: (sy - this.h / 2) / this.zoom + this.y };
   }
   visible(x, y, pad = 80) {
-    const s = this.worldToScreen(x, y);
-    return s.x > -pad && s.x < this.w + pad && s.y > -pad && s.y < this.h + pad;
+    const sx = (x - this.x) * this.zoom + this.w / 2 + this.sx;
+    if (sx < -pad || sx > this.w + pad) return false;
+    const sy = (y - this.y) * this.zoom + this.h / 2 + this.sy;
+    return sy > -pad && sy < this.h + pad;
   }
 };
 

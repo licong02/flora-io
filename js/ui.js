@@ -128,6 +128,27 @@ F.UI = {
       e.death.classList.add('hidden');
     }
 
+    // Boss 血条
+    const bb = document.getElementById('bossbar');
+    if (bb) {
+      let boss = null;
+      for (const m of g.mobs) {
+        if (m.boss && !m.dead && g.cam.visible(m.x, m.y, 260)) { boss = m; break; }
+      }
+      if (boss) {
+        bb.classList.add('show');
+        const ratio = Math.max(0, boss.hp / boss.maxHp);
+        bb.querySelector('.bn').textContent = `${boss.name}  ${Math.round(boss.hp)}/${boss.maxHp}`;
+        const fill = bb.querySelector('.fill');
+        fill.style.transform = `scaleX(${ratio})`;
+        fill.style.background = ratio > 0.5 ? 'linear-gradient(90deg,#DE1F1F,#FF2B75)'
+          : ratio > 0.2 ? 'linear-gradient(90deg,#DE1F1F,#FFE65D)'
+          : 'linear-gradient(90deg,#FF2B75,#2BFFA3)';
+      } else {
+        bb.classList.remove('show');
+      }
+    }
+
     if (g.eventT > 0 && g.eventMsg && g.eventMsg !== this.lastBanner) {
       this.lastBanner = g.eventMsg;
       this.banner(g.eventMsg);
@@ -152,6 +173,15 @@ F.UI = {
         : r.id === 'forest' ? 'rgba(60,120,90,.28)'
         : 'rgba(90,150,80,.28)';
       ctx.fillRect((r.x - ox) * sc, (r.y - oy) * sc, r.w * sc, r.h * sc);
+    }
+    // Boss
+    for (const m of g.mobs) {
+      if (!m.boss) continue;
+      const bx = (m.x - ox) * sc, by = (m.y - oy) * sc;
+      ctx.fillStyle = '#FF2B75';
+      ctx.beginPath(); ctx.arc(bx, by, 4, 0, 6.28); ctx.fill();
+      ctx.strokeStyle = 'rgba(255,43,117,.55)';
+      ctx.beginPath(); ctx.arc(bx, by, 7, 0, 6.28); ctx.stroke();
     }
     // 生物点
     for (const m of g.mobs) {

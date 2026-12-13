@@ -55,6 +55,18 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
   background:rgba(10,14,22,.78);border:1px solid rgba(255,255,255,.1);z-index:5;
   backdrop-filter:blur(8px)}
 
+/* ---------- Boss 血条 ---------- */
+#bossbar{position:fixed;left:50%;transform:translateX(-50%);top:74px;
+  width:min(62vw,400px);z-index:7;pointer-events:none;opacity:0;transition:opacity .25s}
+#bossbar.show{opacity:1}
+#bossbar .bn{display:block;text-align:center;font-size:12px;font-weight:800;
+  letter-spacing:.12em;color:#ff9fb3;margin-bottom:5px;text-shadow:0 2px 10px #000}
+#bossbar .track{display:block;height:9px;border-radius:6px;background:rgba(0,0,0,.6);
+  border:1px solid rgba(255,120,150,.35);overflow:hidden}
+#bossbar .fill{display:block;height:100%;width:100%;transform-origin:left;
+  background:linear-gradient(90deg,#DE1F1F,#FF2B75);transition:transform .1s linear,
+  background .2s}
+
 /* ---------- 横幅 ---------- */
 #banner{position:fixed;top:96px;left:50%;transform:translateX(-50%) translateY(-8px);
   padding:9px 22px;border-radius:999px;background:rgba(14,20,32,.92);
@@ -93,7 +105,10 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 #death p{color:#8b9ab5;font-size:14px}
 
 @media(max-width:520px){
-  #minimap{width:96px;height:96px;top:72px;right:10px}
+  /* Boss 血条与小地图在窄屏会撞在一起，错开两层 */
+  #bossbar{top:66px;width:min(56vw,250px)}
+  #bossbar .bn{font-size:10.5px}
+  #minimap{width:96px;height:96px;top:120px;right:10px}
   #btns{right:10px;bottom:14px;gap:6px}
   #btns button{padding:9px 12px;font-size:11.5px}
   .bar{height:11px}

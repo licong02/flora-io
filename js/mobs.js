@@ -62,8 +62,10 @@ F.Mob = class {
     }
     // 区域牵制：离家太远就返回（Boss 放宽）
     const homeD = Math.hypot(this.x - this.spawnX, this.y - this.spawnY);
-    const leash = this.boss ? 900 : 380;
-    if (homeD > leash && this.state !== 'dive' && this.state !== 'erupt') {
+    const leash = this.boss ? 700 : 380;
+    if (homeD > leash) this.returning = true;
+    else if (homeD < leash * 0.72) this.returning = false;
+    if (this.returning && this.state !== 'dive' && this.state !== 'erupt') {
       const a = Math.atan2(this.spawnY - this.y, this.spawnX - this.x);
       this.x += Math.cos(a) * this.spd * 1.6 * dt;
       this.y += Math.sin(a) * this.spd * 1.6 * dt;
@@ -453,29 +455,51 @@ F.Mob = class {
   }
 
   moveTo(dt, tx, ty, mul) {
-    const sp = this.spd * mul * this.slowMul;
-    const a = Math.atan2(ty - this.y, tx - this.x);
-    this.x += Math.cos(a) * sp * dt;
-    this.y += Math.sin(a) * sp * dt;
-    this.ang = a;
+    const dx = tx - this.x, dy = ty - this.y;
+    const d = Math.hypot(dx, dy) || 1;
+    // 死区：已经贴身就不再挪动，否则角度每帧翻转会原地抽搐
+    if (d < this.r * 1.15) { this.ang = Math.atan2(dy, dx); return; }
+    const a = Math.atan2(dy, dx);
+    // 转向限速：突然的侧向目标也不会瞬间掉头
+    if (this.moveAng === undefined) this.moveAng = a;
+    const da = F.Util.angDiff(this.moveAng, a);
+    this.moveAng += Math.sign(da) * Math.min(Math.abs(da), 9 * dt);
+    const sp = this.spd * mul * this.slowMul * Math.min(1, d / (this.r * 2.2));
+    this.x += Math.cos(this.moveAng) * sp * dt;
+    this.y += Math.sin(this.moveAng) * sp * dt;
+    this.ang = this.moveAng;
   }
 
   wanderStep(dt, mul) {
-    this.wander += F.Util.rand(-1.6, 1.6) * dt;
+    // 目标方向每隔一段时间才换，之后按限速平滑转向（原来是每帧加随机 → 高频抖动）
+    this.wanderT = (this.wanderT || 0) - dt;
+    if (this.wanderT <= 0) {
+      this.wanderT = F.Util.rand(0.9, 2.4);
+      this.wanderTarget = Math.random() * Math.PI * 2;
+    }
+    const d = F.Util.angDiff(this.wander, this.wanderTarget);
+    this.wander += Math.sign(d) * Math.min(Math.abs(d), 2.2 * dt);
+
     const sp = this.spd * mul * this.slowMul;
     const nx = this.x + Math.cos(this.wander) * sp * dt;
     const ny = this.y + Math.sin(this.wander) * sp * dt;
     if (F.Util.dist(nx, ny, this.spawnX, this.spawnY) < 260) { this.x = nx; this.y = ny; }
-    else this.wander += Math.PI;
+    else this.wanderTarget = Math.atan2(this.spawnY - this.y, this.spawnX - this.x);
     this.ang = this.wander;
   }
 
   followSegments(dt) {
     let px = this.x, py = this.y;
+    const spacing = Math.max(6, this.r * 0.55);
     for (const s of this.segments) {
-      const a = Math.atan2(py - s.y, px - s.x);
-      s.x += Math.cos(a) * 260 * dt;
-      s.y += Math.sin(a) * 260 * dt;
+      const dx = px - s.x, dy = py - s.y;
+      const d = Math.hypot(dx, dy) || 1;
+      if (d > spacing) {
+        // 只补足超出间距的那部分，避免每帧定长位移造成的过冲震荡
+        const k = Math.min(1, (d - spacing) / d) * Math.min(1, 14 * dt);
+        s.x += dx * k;
+        s.y += dy * k;
+      }
       px = s.x; py = s.y;
     }
   }

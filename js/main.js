@@ -12,22 +12,31 @@
 
   let last = performance.now();
   let acc = 0;
+  const STEP = 1 / 60;
 
   function loop(now) {
     let dt = (now - last) / 1000;
     last = now;
-    if (dt > 0.1) dt = 0.1;          // 防止切后台后大跳
-    g.update(dt);
+    if (dt > 0.25) dt = 0.25;        // 切后台回来不要一次补太多
+    // 固定步长推进：帧率抖动不会让生物位移忽大忽小（视觉抖动的主因之一）
+    acc += dt;
+    let guard = 0;
+    while (acc >= STEP && guard++ < 6) {
+      g.update(STEP);
+      acc -= STEP;
+    }
 
     // 渲染
     F.Render.clear(g);
     F.Render.world(g);
+    F.Render.decor(g);
     F.Render.hazards(g);
     F.Render.pickups(g);
     F.Render.mobs(g);
     F.Render.projectiles(g);
     F.Render.player(g);
     g.particles.draw(g.ctx, g.cam);
+    F.Render.nightOverlay(g);
     F.Render.sandOverlay(g);
     F.Render.vignette(g);
     g.floats.draw(g.ctx, g.cam);

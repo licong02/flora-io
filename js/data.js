@@ -136,6 +136,16 @@ F.MOBS = [
   { id:'worldbloom', n:'世界之花', reg:'core', hp:200000, dmg:100, spd:0, ai:'boss_world', cap:'omega', boss:true, drop:[['p24',100],['p15',10]] }
 ];
 
+/* Boss 不在区域 mobs 数组里，需单独刷新 */
+F.BOSS_SPAWN = {
+  meadow:  { id: 'queenbee',  x: 330,   y: 270 },
+  forest:  { id: 'centiking', x: -820,  y: -620 },
+  wetland: { id: 'giantfrog', x: -880,  y: 1460 },
+  desert:  { id: 'sandworm',  x: 1420,  y: -420 },
+  core:    { id: 'worldbloom',x: 0,     y: -160 }
+};
+F.BOSS_RESPAWN = 420;   // 秒
+
 F.mob = id => F.MOBS.find(m => m.id === id);
 F.petal = id => F.PETALS.find(p => p.id === id);
 

@@ -81,6 +81,67 @@ F.Render = {
     }
   },
 
+  /* 环境装饰：按区域类型分批绘制，每帧最多 6 次样式切换 */
+  decor(g) {
+    if (!g.decor || !g.decor.length) return;
+    const { ctx, cam } = g;
+    const bucket = {};
+    for (const d of g.decor) {
+      if (!cam.visible(d.x, d.y, 16)) continue;
+      (bucket[d.t] || (bucket[d.t] = [])).push(d);
+    }
+    for (const t in bucket) {
+      const list = bucket[t];
+      const s = cam.zoom;
+      if (t === 'meadow') {
+        ctx.strokeStyle = 'rgba(126,239,109,0.085)';
+        ctx.lineWidth = 1.4 * s;
+        ctx.beginPath();
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          const len = d.r * 2.6 * s;
+          ctx.moveTo(w.x, w.y);
+          ctx.lineTo(w.x + Math.cos(d.a) * len * 0.3, w.y - len);
+        }
+        ctx.stroke();
+      } else if (t === 'forest') {
+        // 树影用小圆点，别做成会被误认成生物的大圆
+        ctx.fillStyle = 'rgba(46,104,70,0.10)';
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          ctx.beginPath(); ctx.arc(w.x, w.y, d.r * 0.9 * s, 0, 6.28); ctx.fill();
+        }
+      } else if (t === 'wetland') {
+        ctx.fillStyle = 'rgba(120,200,225,0.05)';
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          ctx.beginPath();
+          ctx.ellipse(w.x, w.y, d.r * 2.2 * s, d.r * 0.85 * s, d.a, 0, 6.28);
+          ctx.fill();
+        }
+      } else if (t === 'desert') {
+        ctx.fillStyle = 'rgba(214,180,120,0.075)';
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          ctx.beginPath(); ctx.arc(w.x, w.y, d.r * 0.9 * s, 0, 6.28); ctx.fill();
+        }
+      } else if (t === 'core') {
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          const R = d.r * 1.1 * s;
+          ctx.fillStyle = `rgba(255,150,255,${0.04 + d.s * 0.06})`;
+          ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, 6.28); ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = 'rgba(180,220,180,0.07)';
+        for (const d of list) {
+          const w = cam.worldToScreen(d.x, d.y);
+          ctx.fillRect(w.x, w.y, d.r * 1.4 * s, d.r * 1.4 * s);
+        }
+      }
+    }
+  },
+
   hazards(g) {
     const { ctx, cam } = g;
     for (const h of g.hazards) {
@@ -159,7 +220,6 @@ F.Render = {
 
       ctx.save();
       ctx.translate(s.x, s.y - (m.hop || 0));
-      ctx.rotate(m.ai === 'segment' || m.ang === undefined ? 0 : 0);
 
       // 分节身体
       if (m.segments.length) {
@@ -457,6 +517,13 @@ F.Render = {
     gr.addColorStop(0, 'rgba(0,0,0,0)');
     gr.addColorStop(1, 'rgba(0,0,0,0.55)');
     ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, W, H);
+  },
+
+  nightOverlay(g) {
+    if (!g.isNight) return;
+    const { ctx, W, H } = g;
+    ctx.fillStyle = 'rgba(18,26,58,0.34)';
     ctx.fillRect(0, 0, W, H);
   },
 

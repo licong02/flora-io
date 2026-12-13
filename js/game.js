@@ -19,6 +19,7 @@ F.Game = class {
     this.slashes = [];     // 视觉
     this.paused = false;
     this.spawnTimer = 0;
+    this.buildDecor();
     this.kills = 0;
     this.nightT = 0;
     this.isNight = false;
@@ -40,6 +41,27 @@ F.Game = class {
     this.player.equip(F.makePetal('p02', 'common'));
     this.player.equip(F.makePetal('p17', 'common'));
     this.spawnInitial();
+    this.spawnBosses();
+  }
+
+  /* 环境装饰：确定性伪随机，只在初始化时生成一次 */
+  buildDecor() {
+    this.decor = [];
+    let seed = 20261210;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (const reg of F.REGIONS) {
+      const n = Math.max(14, Math.round(reg.w * reg.h / 26000));
+      for (let i = 0; i < n; i++) {
+        this.decor.push({
+          x: reg.x + rnd() * reg.w,
+          y: reg.y + rnd() * reg.h,
+          t: reg.id,
+          r: 1.2 + rnd() * 3.4,
+          a: rnd() * 6.28,
+          s: 0.55 + rnd() * 0.9
+        });
+      }
+    }
   }
 
   resize() {
@@ -69,10 +91,22 @@ F.Game = class {
     }
   }
 
+  spawnBosses() {
+    this.bossAt = {};
+    for (const reg in F.BOSS_SPAWN) {
+      const b = F.BOSS_SPAWN[reg];
+      const m = this.spawnMob(b.id, b.x, b.y);
+      if (m) this.bossAt[reg] = m.uid;
+    }
+  }
+
   spawnMob(id, x, y) {
     const def = F.mob(id);
     if (!def) return null;
+    if (id === 'moth' && !this.isNight) return null;   // 飞蛾只在夜里出现
     const m = new F.Mob(def, x, y);
+    if (this.isNight && id === 'scorpion') { m.dmg *= 2; m.night = true; }
+    if (this.isNight && id === 'moth') m.dmg *= 1.5;
     this.mobs.push(m);
     return m;
   }
@@ -119,7 +153,24 @@ F.Game = class {
 
     // 昼夜
     this.nightT += dt;
-    if (this.nightT > 300) { this.nightT = 0; this.isNight = !this.isNight; this.banner(this.isNight ? '夜幕降临 · 毒蝎活跃' : '黎明'); }
+    if (this.nightT > 300) {
+      this.nightT = 0;
+      this.isNight = !this.isNight;
+      this.banner(this.isNight ? '夜幕降临 · 沙蝎伤害翻倍 · 飞蛾出没' : '黎明 · 沙蝎归巢');
+      if (F.SFX) F.SFX.boss();
+    }
+    // Boss 重生
+    if (this.bossRespawnAt) {
+      for (const reg in this.bossRespawnAt) {
+        if (this.t >= this.bossRespawnAt[reg]) {
+          const b = F.BOSS_SPAWN[reg];
+          if (b && this.spawnMob(b.id, b.x, b.y)) {
+            this.banner(F.mob(b.id).n + ' 再度苏醒');
+            delete this.bossRespawnAt[reg];
+          }
+        }
+      }
+    }
 
     // 补怪
     this.spawnTimer += dt;
@@ -130,11 +181,11 @@ F.Game = class {
   }
 
   topUpMobs() {
-    if (this.mobs.length > 72) return;
+    if (this.mobs.length > 90) return;
     for (const r of F.REGIONS) {
       if (!r.mobs) continue;
       const cnt = this.mobs.filter(m => m.def && m.def.reg === r.id).length;
-      const target = 10;
+      const target = 13;
       if (cnt >= target) continue;
       const id = F.Util.pick(r.mobs);
       let x, y, tries = 0;
@@ -311,7 +362,7 @@ F.Game = class {
     const finalDmg = dmg * (crit ? F.C.CRIT_MULT : 1);
     m.hurt(finalDmg, p, crit);
     if (F.SFX) F.SFX.hit();
-    this.floats.add(m.x + F.Util.rand(-8, 8), m.y - m.r - 6,
+    this.floats.add(m.x + F.Util.rand(-22, 22), m.y - m.r - 2 - Math.random() * 24,
       Math.round(finalDmg) + (crit ? '!' : ''), crit ? '#ffe14d' : '#fff', crit ? 15 : 12);
     if (p.s.lifesteal && finalDmg > 0) p.hp = Math.min(p.maxHp, p.hp + finalDmg * p.s.lifesteal * 0.35);
   }
@@ -328,7 +379,7 @@ F.Game = class {
     inst.dur -= amount;
     if (inst.dur <= 0) {
       inst.dur = 0;
-      inst.recharge = (def.cd || 1) * 2.5 + 1.2;
+      inst.recharge = (def.cd || 1) * 1.8 + 0.7 + Math.random() * 0.9;
       const p = this.player;
       this.floats.add(p.x, p.y - 36, '花瓣碎裂', F.RARITY[inst.rarity].c, 12);
       this.particles.spawn(p.x, p.y, { n: 9, color: F.RARITY[inst.rarity].c, spMax: 170 });
@@ -475,6 +526,10 @@ F.Game = class {
       ));
     }
     this.particles.spawn(m.x, m.y, { n: m.boss ? 40 : 12, color: '#ff8fa3', spMax: m.boss ? 300 : 180 });
+    if (m.boss) {
+      this.bossRespawnAt = this.bossRespawnAt || {};
+      this.bossRespawnAt[m.def.reg] = this.t + F.BOSS_RESPAWN;
+    }
     if (F.SFX) m.boss ? F.SFX.boss() : F.SFX.kill();
     if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); }
   }

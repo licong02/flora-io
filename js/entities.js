@@ -126,7 +126,7 @@ F.Player = class {
         const inst = pp.inst;
         if (!inst || inst.recharge > 0) continue;
         if (Math.abs(F.Util.angDiff(angToSrc, pp.ang)) > 0.7) continue;
-        if (F.game && F.game.damagePetal) F.game.damagePetal(inst, dmg * 1.2);
+        if (F.game && F.game.damagePetal) F.game.damagePetal(inst, dmg * 0.85);
         dmg *= 0.3;
         if (F.game) F.game.floats.add(this.x, this.y - 26, '格挡', '#7EEF6D', 11);
         break;
