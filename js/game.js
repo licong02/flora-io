@@ -452,7 +452,8 @@ F.Game = class {
         const inst = F.makePetal(pk.pid, pk.rarity);
         p.equip(inst);
         const def = F.petal(pk.pid);
-        this.floats.add(p.x, p.y - 30, `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 14);
+        this.floats.add(p.x + F.Util.rand(-16, 16), p.y - 32 - Math.random() * 26,
+          `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 13);
         this.particles.spawn(pk.x, pk.y, { n: 10, color: F.RARITY[pk.rarity].c, spMax: 160 });
         this.pickups.splice(i, 1);
         if (F.SFX) F.SFX.pickup();
