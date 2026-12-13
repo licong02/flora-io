@@ -140,7 +140,7 @@ F.MOBS = [
 F.BOSS_SPAWN = {
   meadow:  { id: 'queenbee',  x: 330,   y: 270 },
   forest:  { id: 'centiking', x: -820,  y: -620 },
-  wetland: { id: 'giantfrog', x: -880,  y: 1460 },
+  wetland: { id: 'giantfrog', x: -1040, y: 1500 },
   desert:  { id: 'sandworm',  x: 1420,  y: -420 },
   core:    { id: 'worldbloom',x: 0,     y: -160 }
 };
@@ -192,10 +192,10 @@ F.pickByWeight = table => {
    耐久随稀有度倍增；碰撞时花瓣自身也会受伤，越残缺打出的伤害越低。 */
 F.petalDurBase = def => {
   if (def.dur) return def.dur;
-  if (def.t === 'defense') return 140;
-  if (def.t === 'support') return 90;
-  if (def.m === 'spin' || def.t === 'attack') return 70;
-  return 70;
+  if (def.t === 'defense') return 190;
+  if (def.t === 'support') return 120;
+  if (def.m === 'spin' || def.t === 'attack') return 100;
+  return 100;
 };
 F.petalMaxDur = inst => {
   const def = F.petal(inst.pid);

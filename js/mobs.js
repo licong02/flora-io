@@ -60,6 +60,23 @@ F.Mob = class {
       if (dToP > 460 && this.t - this.lastHurt > 3) this.aggro = false;
       if (dToP > 900) this.aggro = false;
     }
+    // Boss 资格门槛：未达区域推荐等级的玩家不触发 Boss 的主动追击（但打它就会被还手）
+    if (this.boss && !this.aggro) {
+      const reg = F.REGIONS.find(r => r.id === this.def.reg);
+      const minLv = reg && reg.lv ? reg.lv[0] : 1;
+      if (p.level < minLv) return;
+    }
+    // Boss 领地硬约束：跳跃/冲锋会把位置瞬移过去，必须在每帧末尾钳回来
+    if (this.boss) {
+      const bx = this.x - this.spawnX, by = this.y - this.spawnY;
+      const bd = Math.hypot(bx, by);
+      const lim = 460;
+      if (bd > lim) {
+        this.x = this.spawnX + bx / bd * lim;
+        this.y = this.spawnY + by / bd * lim;
+        this.returning = true;
+      }
+    }
     // 区域牵制：离家太远就返回（Boss 放宽）
     const homeD = Math.hypot(this.x - this.spawnX, this.y - this.spawnY);
     const leash = this.boss ? 700 : 380;
@@ -391,7 +408,7 @@ F.Mob = class {
       case 'boss_frog': {
         this.bossTick(dt, p, dist, toward);
         if (this.state === 'idle') {
-          if (this.stateT > 3.5) { this.state = 'jump'; this.stateT = 0; this.jumpFrom = { x: this.x, y: this.y }; this.jumpTo = { x: p.x, y: p.y }; this.jumpN = (this.jumpN || 0) + 1; }
+          if (this.stateT > 3.5 && dist < 460) { this.state = 'jump'; this.stateT = 0; this.jumpFrom = { x: this.x, y: this.y }; this.jumpTo = { x: p.x, y: p.y }; this.jumpN = (this.jumpN || 0) + 1; }
         } else if (this.state === 'jump') {
           const k = Math.min(1, this.stateT / 0.55);
           this.x = F.Util.lerp(this.jumpFrom.x, this.jumpTo.x, k);

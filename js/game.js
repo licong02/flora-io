@@ -85,7 +85,12 @@ F.Game = class {
           x = reg.x + F.Util.rand(60, reg.w - 60);
           y = reg.y + F.Util.rand(60, reg.h - 60);
           tries++;
-        } while (F.Util.dist(x, y, -40, 1130) < 460 && tries < 20);
+        } while (tries < 24 && (
+          F.Util.dist(x, y, -40, 1130) < 460 ||
+          (F.regionAt(x, y) || {}).id !== reg.id
+        ));
+        const at = F.regionAt(x, y);
+        if (!at || at.id !== reg.id) continue;
         this.spawnMob(id, x, y);
       }
     }
@@ -129,6 +134,14 @@ F.Game = class {
       if (p.bubbleReady > 0) p.bubbleReady -= dt;
       if (p.invuln > 0) p.invuln -= dt;
       if (p.iframe > 0) p.iframe -= dt;
+      // 脱战 3 秒后花瓣缓慢自愈（约 7 秒回满），安全区则是 1.5 秒
+      if (this.t - p.lastHurt > 3) {
+        for (const inst of p.petals) {
+          if (inst.recharge > 0 || inst.dur >= inst.maxDur) continue;
+          const rate = (p.region && p.region.safe) ? 1.5 : 7;
+          inst.dur = Math.min(inst.maxDur, inst.dur + inst.maxDur * dt / rate);
+        }
+      }
       // 回到安全区自动修花（耐久 1.5 秒回满），鼓励回城补给
       const inSafe = p.region && p.region.safe;
       if (inSafe) {
@@ -193,7 +206,12 @@ F.Game = class {
         x = r.x + F.Util.rand(60, r.w - 60);
         y = r.y + F.Util.rand(60, r.h - 60);
         tries++;
-      } while (F.Util.dist(x, y, -40, 1130) < 420 && tries < 12);
+      } while (tries < 20 && (
+        F.Util.dist(x, y, -40, 1130) < 420 ||
+        (F.regionAt(x, y) || {}).id !== r.id
+      ));
+      const at = F.regionAt(x, y);
+      if (!at || at.id !== r.id) continue;
       this.spawnMob(id, x, y);
     }
   }

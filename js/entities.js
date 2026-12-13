@@ -91,14 +91,20 @@ F.Player = class {
   }
 
   /* 装备花瓣 */
+  /* 战力评分：稀有度优先，同档再比伤害/护甲 */
+  score(inst) {
+    const v = F.petalStats(inst);
+    return F.rIdx(inst.rarity) * 1000 + (v.dmg || 0) + (v.armor || 0) * 120 + (v.regen || 0) * 6;
+  }
+
   equip(inst) {
     if (this.petals.length >= this.slots) {
-      // 槽满：替换稀有度最低的
+      // 槽满：换掉战力最低的一片（同稀有度也按实际数值比）
       let worst = 0;
       for (let i = 1; i < this.petals.length; i++) {
-        if (F.rIdx(this.petals[i].rarity) < F.rIdx(this.petals[worst].rarity)) worst = i;
+        if (this.score(this.petals[i]) < this.score(this.petals[worst])) worst = i;
       }
-      if (F.rIdx(inst.rarity) <= F.rIdx(this.petals[worst].rarity)) {
+      if (this.score(inst) <= this.score(this.petals[worst])) {
         this.inventory.push(inst); return false;
       }
       this.inventory.push(this.petals[worst]);
