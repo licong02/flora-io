@@ -29,6 +29,59 @@ F.Game = class {
     this.resize();
   }
 
+  /* ---------- 存档 ---------- */
+  collectSave() {
+    const p = this.player;
+    if (!p) return null;
+    return {
+      v: 1,
+      level: p.level,
+      exp: Math.round(p.exp),
+      hp: Math.round(p.hp),
+      x: Math.round(p.x),
+      y: Math.round(p.y),
+      kills: this.kills,
+      playtime: Math.round(this.t),
+      petals: p.petals.map(o => ({ pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) })),
+      inventory: p.inventory.map(o => ({ pid: o.pid, rarity: o.rarity }))
+    };
+  }
+
+  applySave(s) {
+    if (!s || s.v !== 1) return false;
+    const p = this.player;
+    if (!p) return false;
+    p.level = Math.max(1, Math.min(F.C.PLAYER.maxLevel, s.level || 1));
+    p.exp = s.exp || 0;
+    const rebuild = o => {
+      if (!o || !F.petal(o.pid)) return null;
+      return F.makePetal(o.pid, o.rarity || 'common');
+    };
+    const pet = (s.petals || []).map(rebuild).filter(Boolean);
+    if (pet.length) {
+      pet.forEach((inst, i) => {
+        const d = (s.petals[i] || {}).dur;
+        if (d != null) inst.dur = Math.max(1, Math.min(inst.maxDur, d));
+      });
+      p.petals = pet.slice(0, p.slots);
+    }
+    p.inventory = (s.inventory || []).map(rebuild).filter(Boolean);
+    p.recompute();
+    p.hp = Math.max(1, Math.min(p.maxHp, s.hp || p.maxHp));
+    p.x = s.x != null ? s.x : -40;
+    p.y = s.y != null ? s.y : 1130;
+    p.dead = false;
+    // 读档不把你丢在野地里：登录瞬间不该有死亡风险，非安全区直接回村庄
+    const homeReg = F.regionAt(p.x, p.y);
+    if (!homeReg || !homeReg.safe) { p.x = -40; p.y = 1130; }
+    p.invuln = 5;
+    this.kills = s.kills || 0;
+    this.cam.x = p.x;
+    this.cam.y = p.y;
+    this.cam.follow(p.x, p.y, 1);
+    return true;
+  }
+
   reset() {
     this.t = 0; this.mobs = []; this.projectiles = []; this.pickups = [];
     this.hazards = []; this.slashes = []; this.kills = 0;

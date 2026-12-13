@@ -11,12 +11,18 @@ F.Util = {
   rand(a, b) { return a + Math.random() * (b - a); },
   randInt(a, b) { return Math.floor(F.Util.rand(a, b + 1)); },
   pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; },
-  angDiff(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; }
+  angDiff(a, b) { let d = (b - a) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; if (d < -Math.PI) d += Math.PI * 2; return d; },
+  /* 稳定的二维伪随机：同一格子永远得到同一个数，地形滚动时不跳 */
+  hash2(x, y) {
+    let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+  }
 };
 
 F.Camera = class {
   constructor() {
-    this.x = 0; this.y = 0; this.zoom = 1.2; this.w = 0; this.h = 0;
+    this.x = 0; this.y = 0; this.zoom = 1.3; this.w = 0; this.h = 0;
     this.shake = 0; this.sx = 0; this.sy = 0; this.shakeT = 0;
   }
   follow(tx, ty, dt) {

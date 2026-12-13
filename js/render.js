@@ -41,8 +41,8 @@ F.Render = {
   clear(g) {
     const { ctx, W, H } = g;
     const grd = ctx.createLinearGradient(0, 0, 0, H);
-    grd.addColorStop(0, '#111c18');
-    grd.addColorStop(1, '#0b1210');
+    grd.addColorStop(0, '#16241c');
+    grd.addColorStop(1, '#101a16');
     ctx.fillStyle = grd;
     ctx.fillRect(0, 0, W, H);
   },
@@ -54,12 +54,12 @@ F.Render = {
       const br = cam.worldToScreen(r.x + r.w, r.y + r.h);
       // 区域底色
       ctx.fillStyle = r.safe ? '#20301f' : r.bg;
-      ctx.globalAlpha = 0.55;
+      ctx.globalAlpha = 0.68;
       ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
       ctx.globalAlpha = 1;
 
       // 网格
-      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.022)';
       ctx.lineWidth = 1;
       const step = 100 * cam.zoom;
       ctx.beginPath();
@@ -68,8 +68,8 @@ F.Render = {
       ctx.stroke();
 
       // 边界
-      ctx.strokeStyle = r.safe ? 'rgba(120,230,140,0.5)' : 'rgba(255,255,255,0.12)';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = r.safe ? 'rgba(120,230,140,0.35)' : 'rgba(255,255,255,0.055)';
+      ctx.lineWidth = 1.5;
       ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
       // 区域名
@@ -81,64 +81,195 @@ F.Render = {
     }
   },
 
-  /* 环境装饰：按区域类型分批绘制，每帧最多 6 次样式切换 */
+  /* 地形装饰：按 140px 格子程序化生成，各区域有自己的植被与地貌。
+     同一格子永远画出同一束草/同一块石子，滚动时不会闪。*/
   decor(g) {
-    if (!g.decor || !g.decor.length) return;
     const { ctx, cam } = g;
-    const bucket = {};
-    for (const d of g.decor) {
-      if (!cam.visible(d.x, d.y, 16)) continue;
-      (bucket[d.t] || (bucket[d.t] = [])).push(d);
-    }
-    for (const t in bucket) {
-      const list = bucket[t];
-      const s = cam.zoom;
-      if (t === 'meadow') {
-        ctx.strokeStyle = 'rgba(126,239,109,0.085)';
-        ctx.lineWidth = 1.4 * s;
-        ctx.beginPath();
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          const len = d.r * 2.6 * s;
-          ctx.moveTo(w.x, w.y);
-          ctx.lineTo(w.x + Math.cos(d.a) * len * 0.3, w.y - len);
-        }
-        ctx.stroke();
-      } else if (t === 'forest') {
-        // 树影用小圆点，别做成会被误认成生物的大圆
-        ctx.fillStyle = 'rgba(46,104,70,0.10)';
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          ctx.beginPath(); ctx.arc(w.x, w.y, d.r * 0.9 * s, 0, 6.28); ctx.fill();
-        }
-      } else if (t === 'wetland') {
-        ctx.fillStyle = 'rgba(120,200,225,0.05)';
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          ctx.beginPath();
-          ctx.ellipse(w.x, w.y, d.r * 2.2 * s, d.r * 0.85 * s, d.a, 0, 6.28);
-          ctx.fill();
-        }
-      } else if (t === 'desert') {
-        ctx.fillStyle = 'rgba(214,180,120,0.075)';
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          ctx.beginPath(); ctx.arc(w.x, w.y, d.r * 0.9 * s, 0, 6.28); ctx.fill();
-        }
-      } else if (t === 'core') {
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          const R = d.r * 1.1 * s;
-          ctx.fillStyle = `rgba(255,150,255,${0.04 + d.s * 0.06})`;
-          ctx.beginPath(); ctx.arc(w.x, w.y, R, 0, 6.28); ctx.fill();
-        }
-      } else {
-        ctx.fillStyle = 'rgba(180,220,180,0.07)';
-        for (const d of list) {
-          const w = cam.worldToScreen(d.x, d.y);
-          ctx.fillRect(w.x, w.y, d.r * 1.4 * s, d.r * 1.4 * s);
+    const T = 140, z = cam.zoom;
+    const hw = cam.w / 2 / z, hh = cam.h / 2 / z;
+    const x0 = Math.floor((cam.x - hw) / T) - 1, x1 = Math.ceil((cam.x + hw) / T) + 1;
+    const y0 = Math.floor((cam.y - hh) / T) - 1, y1 = Math.ceil((cam.y + hh) / T) + 1;
+    const tt = performance.now() / 1000;
+    const H2 = F.Util.hash2;
+
+    for (let tx = x0; tx <= x1; tx++) {
+      for (let ty = y0; ty <= y1; ty++) {
+        const base = H2(tx, ty);
+        if (base < 0.06) continue;
+        for (let k = 0; k < 2; k++) {
+          const wx = tx * T + H2(tx + 7 + k * 11, ty + 3 + k * 5) * T;
+          const wy = ty * T + H2(tx + 13 + k * 3, ty + 19 + k * 7) * T;
+          const reg = F.regionAt(wx, wy);
+          if (!reg) continue;
+          const p = cam.worldToScreen(wx, wy);
+          if (p.x < -70 || p.y < -70 || p.x > cam.w + 70 || p.y > cam.h + 70) continue;
+          const a = H2(tx + 31 + k * 17, ty + 17 + k * 9);
+          const b = H2(tx + 5 + k * 23, ty + 41 + k * 3);
+          if (reg.id === 'meadow') this.decorMeadow(ctx, p, a, b, z);
+          else if (reg.id === 'forest') this.decorForest(ctx, p, a, b, z);
+          else if (reg.id === 'wetland') this.decorWetland(ctx, p, a, b, z);
+          else if (reg.id === 'desert') this.decorDesert(ctx, p, a, b, z);
+          else if (reg.id === 'core') this.decorCore(ctx, p, a, b, z, tt);
+          else if (reg.id === 'village') this.decorVillage(ctx, p, a, b, z);
         }
       }
+    }
+  },
+
+  decorMeadow(ctx, p, r, r3, z) {
+    if (r < 0.54) {
+      const n = 2 + ((r3 * 3) | 0);
+      ctx.strokeStyle = 'rgba(160,235,140,0.30)';
+      ctx.lineWidth = 1.8 * z;
+      ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const dx = (i - n / 2) * 4 * z, hh = (7 + r3 * 6) * z;
+        ctx.moveTo(p.x + dx, p.y);
+        ctx.quadraticCurveTo(p.x + dx - 2 * z, p.y - hh * 0.6, p.x + dx - 3.5 * z, p.y - hh);
+      }
+      ctx.stroke();
+    } else if (r < 0.79) {
+      const R = (2.2 + r3 * 1.3) * z;
+      ctx.fillStyle = 'rgba(245,250,240,0.40)';
+      for (let i = 0; i < 5; i++) {
+        const ang = i / 5 * 6.283;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(ang) * R * 1.25, p.y + Math.sin(ang) * R * 1.25, R * 0.85, 0, 6.283);
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,214,102,0.55)';
+      ctx.beginPath(); ctx.arc(p.x, p.y, R * 0.75, 0, 6.283); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(140,150,150,0.20)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, (5 + r3 * 4) * z, (3.4 + r3 * 2.4) * z, r * 3, 0, 6.283);
+      ctx.fill();
+    }
+  },
+
+  decorForest(ctx, p, r, r3, z) {
+    if (r < 0.44) {
+      const H = (26 + r3 * 22) * z;
+      ctx.fillStyle = 'rgba(26,42,32,0.55)';
+      ctx.fillRect(p.x - 2 * z, p.y - H * 0.45, 4 * z, H * 0.45);
+      const R = (11 + r3 * 6) * z;
+      ctx.fillStyle = 'rgba(58,110,74,0.30)';
+      ctx.beginPath(); ctx.arc(p.x, p.y - H * 0.45, R, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x - R * 0.72, p.y - H * 0.45 + R * 0.42, R * 0.72, 0, 6.283); ctx.fill();
+      ctx.beginPath(); ctx.arc(p.x + R * 0.72, p.y - H * 0.45 + R * 0.42, R * 0.72, 0, 6.283); ctx.fill();
+    } else if (r < 0.74) {
+      const R = (3 + r3 * 2.2) * z;
+      ctx.fillStyle = 'rgba(210,200,180,0.32)';
+      ctx.fillRect(p.x - R * 0.32, p.y - R * 1.1, R * 0.64, R * 1.1);
+      ctx.fillStyle = 'rgba(190,110,110,0.42)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y - R * 1.1, R, R * 0.72, 0, Math.PI, 0);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(120,110,70,0.22)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, (4 + r3 * 3) * z, (2 + r3 * 1.4) * z, r * 2, 0, 6.283);
+      ctx.fill();
+    }
+  },
+
+  decorWetland(ctx, p, r, r3, z) {
+    if (r < 0.5) {
+      const R = (10 + r3 * 14) * z;
+      ctx.fillStyle = 'rgba(110,190,215,0.13)';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, R, R * 0.55, r * 3, 0, 6.283); ctx.fill();
+      ctx.strokeStyle = 'rgba(170,230,245,0.15)';
+      ctx.lineWidth = 1 * z;
+      ctx.beginPath();
+      ctx.ellipse(p.x - R * 0.25, p.y - R * 0.1, R * 0.4, R * 0.2, r * 3, 0, 6.283);
+      ctx.stroke();
+    } else if (r < 0.82) {
+      ctx.strokeStyle = 'rgba(120,175,120,0.26)';
+      ctx.lineWidth = 1.2 * z;
+      ctx.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const dx = (i - 1) * 3.5 * z, H = (12 + r3 * 10 + i * 3) * z;
+        ctx.moveTo(p.x + dx, p.y);
+        ctx.lineTo(p.x + dx * 1.4 + 2 * z, p.y - H);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(160,140,90,0.34)';
+      ctx.beginPath();
+      ctx.ellipse(p.x + 2 * z, p.y - (13 + r3 * 10) * z, 1.6 * z, 3 * z, 0.2, 0, 6.283);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(90,170,110,0.20)';
+      for (let i = 0; i < 3; i++) {
+        const ang = i * 2.1 + r;
+        ctx.beginPath();
+        ctx.arc(p.x + Math.cos(ang) * 6 * z, p.y + Math.sin(ang) * 4 * z, 2.2 * z, 0, 6.283);
+        ctx.fill();
+      }
+    }
+  },
+
+  decorDesert(ctx, p, r, r3, z) {
+    if (r < 0.5) {
+      ctx.strokeStyle = 'rgba(230,200,140,0.16)';
+      ctx.lineWidth = 1.6 * z;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 16 * z, p.y);
+      ctx.quadraticCurveTo(p.x, p.y - 7 * z, p.x + 16 * z, p.y);
+      ctx.stroke();
+    } else if (r < 0.78) {
+      const H = (11 + r3 * 7) * z;
+      ctx.fillStyle = 'rgba(110,150,100,0.32)';
+      ctx.beginPath(); ctx.roundRect(p.x - 2 * z, p.y - H, 4 * z, H, 2 * z); ctx.fill();
+      ctx.beginPath(); ctx.roundRect(p.x - 7 * z, p.y - H * 0.72, 5 * z, 2.6 * z, 1.3 * z); ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(180,160,120,0.24)';
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, (3 + r3 * 3) * z, (2 + r3 * 2) * z, r * 4, 0, 6.283);
+      ctx.fill();
+    }
+  },
+
+  decorCore(ctx, p, r, r3, z, t) {
+    if (r < 0.55) {
+      ctx.strokeStyle = 'rgba(190,130,255,0.15)';
+      ctx.lineWidth = 1.4 * z;
+      ctx.beginPath();
+      ctx.moveTo(p.x - 14 * z, p.y + (r3 - 0.5) * 10 * z);
+      ctx.quadraticCurveTo(p.x, p.y - 8 * z, p.x + 14 * z, p.y + (r3 - 0.5) * 10 * z);
+      ctx.stroke();
+    } else {
+      const R = (3 + r3 * 3) * z;
+      const pulse = 0.6 + 0.4 * Math.sin(t * 1.6 + r * 9);
+      ctx.fillStyle = 'rgba(255,150,255,' + (0.09 + pulse * 0.11).toFixed(3) + ')';
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - R * 2);
+      ctx.lineTo(p.x + R, p.y);
+      ctx.lineTo(p.x, p.y + R * 0.6);
+      ctx.lineTo(p.x - R, p.y);
+      ctx.closePath(); ctx.fill();
+    }
+  },
+
+  decorVillage(ctx, p, r, r3, z) {
+    if (r < 0.58) {
+      ctx.fillStyle = 'rgba(160,172,160,0.22)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 5 * z, p.y - 3.5 * z, 10 * z, 7 * z, 1.5 * z);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(96,84,72,0.34)';
+      ctx.beginPath();
+      ctx.roundRect(p.x - 7 * z, p.y - 3 * z, 14 * z, 6 * z, 2 * z);
+      ctx.fill();
+      const cols = ['#ff9fb3', '#ffd166', '#9be7ff'];
+      for (let i = 0; i < 3; i++) {
+        ctx.fillStyle = cols[((r3 * 3 + i) | 0) % 3];
+        ctx.globalAlpha = 0.5;
+        ctx.beginPath();
+        ctx.arc(p.x - 4.5 * z + i * 4.5 * z, p.y - 4.5 * z, 1.7 * z, 0, 6.283);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
     }
   },
 
@@ -209,7 +340,8 @@ F.Render = {
       if (!cam.visible(m.x, m.y, 120)) continue;
       const s = cam.worldToScreen(m.x, m.y);
       const look = F.MOB_LOOK[m.id] || { c: '#999', c2: '#444', s: 'round' };
-      const R = m.r * cam.zoom;
+      // 视觉半径略大于碰撞半径：小怪才装得下腿和眼睛
+      const R = Math.max(13, m.r * cam.zoom * 1.18);
       const flash = m.hitFlash > 0;
 
       // 影子
@@ -260,108 +392,286 @@ F.Render = {
     }
   },
 
+  /* 小小的眼睛：所有生物通用，是「像一只虫」和「像一个圆」的分界线 */
+  eye(ctx, x, y, r) {
+    ctx.fillStyle = '#f7f9ff';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.28); ctx.fill();
+    ctx.fillStyle = '#0d0f16';
+    ctx.beginPath(); ctx.arc(x + r * 0.16, y, r * 0.54, 0, 6.28); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.beginPath(); ctx.arc(x - r * 0.26, y - r * 0.32, r * 0.2, 0, 6.28); ctx.fill();
+  },
+
   shape(ctx, kind, R, m, look) {
     const t = performance.now() / 1000;
+    const c2 = look.c2;
+    const eye = (x, y, s) => this.eye(ctx, x * R, y * R, s * R);
+    const lw = Math.max(1, R * 0.1);
+
     switch (kind) {
-      case 'dot':
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
-        ctx.fillStyle = look.c2;
-        for (let i = 0; i < 4; i++) {
-          const a = i / 4 * 6.28 + 0.4;
-          ctx.beginPath(); ctx.arc(Math.cos(a) * R * 0.45, Math.sin(a) * R * 0.45, R * 0.2, 0, 6.28); ctx.fill();
+      /* 瓢虫：半球壳 + 中线 + 斑点 + 黑头 */
+      case 'dot': {
+        ctx.beginPath(); ctx.ellipse(0, R * 0.08, R * 1.02, R * 0.94, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2; ctx.strokeStyle = c2; ctx.lineWidth = lw * 1.2;
+        ctx.beginPath(); ctx.moveTo(0, -R * 0.8); ctx.lineTo(0, R * 0.98); ctx.stroke();
+        for (const d of [[-0.42, -0.12], [0.42, -0.12], [-0.3, 0.5], [0.3, 0.5]]) {
+          ctx.beginPath(); ctx.arc(d[0] * R, d[1] * R, R * 0.16, 0, 6.28); ctx.fill();
         }
+        ctx.beginPath(); ctx.arc(0, -R * 0.9, R * 0.44, 0, 6.28); ctx.fill();
+        eye(-0.17, -0.92, 0.1); eye(0.17, -0.92, 0.1);
         break;
-      case 'bee':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.05, R * 0.8, 0, 0, 6.28); ctx.fill();
-        ctx.fillStyle = look.c2;
-        for (let i = -1; i <= 1; i++) ctx.fillRect(i * R * 0.42 - R * 0.09, -R * 0.72, R * 0.18, R * 1.44);
-        break;
-      case 'tri':
+      }
+      /* 蚂蚁：头胸腹三段 + 六条腿 + 触角 */
+      case 'tri': {
+        ctx.strokeStyle = c2; ctx.lineWidth = lw;
         ctx.beginPath();
-        ctx.moveTo(R, 0); ctx.lineTo(-R * 0.75, R * 0.8); ctx.lineTo(-R * 0.75, -R * 0.8);
-        ctx.closePath(); ctx.fill();
-        break;
-      case 'lean':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.25, R * 0.62, 0, 0, 6.28); ctx.fill();
-        break;
-      case 'wing':
-        ctx.beginPath(); ctx.ellipse(-R * 0.55, 0, R * 0.75, R * 1.05, -0.4 + Math.sin(t * 9) * 0.2, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(R * 0.55, 0, R * 0.75, R * 1.05, 0.4 - Math.sin(t * 9) * 0.2, 0, 6.28); ctx.fill();
-        ctx.fillStyle = look.c2;
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 0.22, R * 0.7, 0, 0, 6.28); ctx.fill();
-        break;
-      case 'shell':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.1, R * 0.9, 0, 0, 6.28); ctx.fill();
-        ctx.strokeStyle = look.c2; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, -R * 0.9); ctx.lineTo(0, R * 0.9); ctx.stroke();
-        break;
-      case 'legs':
-        ctx.strokeStyle = look.c2; ctx.lineWidth = 2;
-        for (let i = 0; i < 4; i++) {
-          const y = -R * 0.6 + i * R * 0.4;
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(-R * 1.6, y - R * 0.25); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(R * 1.6, y - R * 0.25); ctx.stroke();
+        for (let i = 0; i < 3; i++) {
+          const y = -R * 0.18 + i * R * 0.4;
+          ctx.moveTo(-R * 0.22, y); ctx.lineTo(-R * 1.0, y - R * 0.32);
+          ctx.moveTo(R * 0.22, y); ctx.lineTo(R * 1.0, y - R * 0.32);
         }
+        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, R * 0.6, R * 0.5, R * 0.58, 0, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, R * 0.04, R * 0.36, R * 0.42, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, -R * 0.6, R * 0.44, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.16, -R * 0.92); ctx.quadraticCurveTo(-R * 0.42, -R * 1.35, -R * 0.66, -R * 1.4);
+        ctx.moveTo(R * 0.16, -R * 0.92); ctx.quadraticCurveTo(R * 0.42, -R * 1.35, R * 0.66, -R * 1.4);
+        ctx.stroke();
+        eye(-0.19, -0.64, 0.12); eye(0.19, -0.64, 0.12);
+        break;
+      }
+      /* 蜜蜂：毛绒身体 + 条纹 + 双翅 */
+      case 'bee': {
+        ctx.fillStyle = 'rgba(230,245,255,0.55)';
+        const flap = 0.5 + Math.sin(t * 26) * 0.25;
+        ctx.beginPath(); ctx.ellipse(-R * 0.5, -R * 0.5, R * 0.62, R * 0.3, -0.7 * flap, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R * 0.5, -R * 0.5, R * 0.62, R * 0.3, 0.7 * flap, 0, 6.28); ctx.fill();
         ctx.fillStyle = look.c;
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
-        break;
-      case 'seg':
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
-        break;
-      case 'tree':
-        ctx.fillStyle = look.c2;
-        ctx.beginPath(); ctx.arc(0, 0, R * 1.25, 0, 6.28); ctx.fill();
-        ctx.fillStyle = look.c;
-        ctx.beginPath(); ctx.arc(0, 0, R * 0.9, 0, 6.28); ctx.fill();
-        itLeaf(ctx, R, look);
-        break;
-      case 'frog':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.15, R * 0.95, 0, 0, 6.28); ctx.fill();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(-R * 0.45, -R * 0.5, R * 0.24, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(R * 0.45, -R * 0.5, R * 0.24, 0, 6.28); ctx.fill();
-        ctx.fillStyle = '#111';
-        ctx.beginPath(); ctx.arc(-R * 0.45, -R * 0.5, R * 0.11, 0, 6.28); ctx.fill();
-        ctx.beginPath(); ctx.arc(R * 0.45, -R * 0.5, R * 0.11, 0, 6.28); ctx.fill();
-        break;
-      case 'worm':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.3, R * 0.7, 0, 0, 6.28); ctx.fill();
-        break;
-      case 'scythe':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 0.7, R * 1.1, 0, 0, 6.28); ctx.fill();
-        ctx.strokeStyle = look.c2; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(R * 0.5, -R * 0.4); ctx.lineTo(R * 1.7, -R * 0.9); ctx.stroke();
-        break;
-      case 'tail':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.1, R * 0.85, 0, 0, 6.28); ctx.fill();
-        ctx.strokeStyle = look.c2; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.moveTo(-R * 0.9, 0); ctx.quadraticCurveTo(-R * 1.8, -R * 1.4, -R * 0.4, -R * 1.9); ctx.stroke();
-        break;
-      case 'snake':
-        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.5, R * 0.62, 0, 0, 6.28); ctx.fill();
-        break;
-      case 'trap':
-        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
-        ctx.fillStyle = look.c2;
-        for (let i = 0; i < 6; i++) {
-          const a = i / 6 * 6.28;
+        ctx.beginPath(); ctx.ellipse(0, R * 0.1, R * 0.86, R * 1.0, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        for (let i = 0; i < 3; i++) {
           ctx.beginPath();
-          ctx.moveTo(Math.cos(a) * R * 0.4, Math.sin(a) * R * 0.4);
-          ctx.lineTo(Math.cos(a) * R * 1.5, Math.sin(a) * R * 1.5);
-          ctx.lineTo(Math.cos(a + 0.35) * R * 0.5, Math.sin(a + 0.35) * R * 0.5);
+          ctx.ellipse(0, R * (0.28 + i * 0.3), R * 0.84 * (1 - i * 0.12), R * 0.1,
+            0, 0, 6.28);
           ctx.fill();
         }
+        ctx.beginPath(); ctx.arc(0, -R * 0.72, R * 0.42, 0, 6.28); ctx.fill();
+        eye(-0.18, -0.76, 0.11); eye(0.18, -0.76, 0.11);
         break;
-      case 'boss':
+      }
+      /* 蚱蜢：细长身 + 折起的后腿 */
+      case 'lean': {
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.3, R * 0.2); ctx.lineTo(-R * 1.35, R * 0.85); ctx.lineTo(-R * 0.55, R * 0.9);
+        ctx.moveTo(R * 0.3, R * 0.2); ctx.lineTo(R * 1.35, R * 0.85); ctx.lineTo(R * 0.55, R * 0.9);
+        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, 0, R * 1.18, R * 0.52, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, -R * 0.42, R * 0.36, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.12, -R * 0.7); ctx.lineTo(-R * 0.34, -R * 1.15);
+        ctx.moveTo(R * 0.12, -R * 0.7); ctx.lineTo(R * 0.34, -R * 1.15);
+        ctx.stroke();
+        eye(-0.15, -0.46, 0.11); eye(0.15, -0.46, 0.11);
+        break;
+      }
+      /* 蝴蝶 / 飞蛾：四片翅膀 + 触角 */
+      case 'wing': {
+        const flap = 0.55 + Math.sin(t * 7) * 0.28;
+        for (const sgn of [-1, 1]) {
+          ctx.beginPath();
+          ctx.ellipse(sgn * R * 0.62, -R * 0.3, R * 0.72, R * 0.95, sgn * 0.45 * flap, 0, 6.28);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(sgn * R * 0.5, R * 0.55, R * 0.5, R * 0.58, sgn * 0.8 * flap, 0, 6.28);
+          ctx.fill();
+        }
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.ellipse(0, R * 0.05, R * 0.19, R * 0.78, 0, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.7;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.1, -R * 0.65); ctx.quadraticCurveTo(-R * 0.4, -R * 1.25, -R * 0.7, -R * 1.3);
+        ctx.moveTo(R * 0.1, -R * 0.65); ctx.quadraticCurveTo(R * 0.4, -R * 1.25, R * 0.7, -R * 1.3);
+        ctx.stroke();
+        eye(-0.11, -0.62, 0.09); eye(0.11, -0.62, 0.09);
+        break;
+      }
+      /* 甲虫：硬壳 + 中缝 + 头 */
+      case 'shell': {
+        ctx.beginPath(); ctx.ellipse(0, R * 0.12, R * 1.08, R * 0.88, 0, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 1.1;
+        ctx.beginPath(); ctx.moveTo(0, -R * 0.7); ctx.lineTo(0, R * 0.98); ctx.stroke();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, -R * 0.78, R * 0.46, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.8;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.3, -R * 1.0); ctx.lineTo(-R * 0.75, -R * 0.75);
+        ctx.moveTo(R * 0.3, -R * 1.0); ctx.lineTo(R * 0.75, -R * 0.75);
+        ctx.stroke();
+        eye(-0.19, -0.8, 0.12); eye(0.19, -0.8, 0.12);
+        break;
+      }
+      /* 蜘蛛：八条腿 + 两节身体 */
+      case 'legs': {
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.9;
+        ctx.beginPath();
+        for (let i = 0; i < 4; i++) {
+          const y = -R * 0.45 + i * R * 0.32;
+          const bend = i < 2 ? -R * 0.5 : R * 0.32;
+          ctx.moveTo(-R * 0.4, y); ctx.lineTo(-R * 1.15, y + bend); ctx.lineTo(-R * 1.7, y + bend * 0.4);
+          ctx.moveTo(R * 0.4, y); ctx.lineTo(R * 1.15, y + bend); ctx.lineTo(R * 1.7, y + bend * 0.4);
+        }
+        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, R * 0.34, R * 0.72, R * 0.66, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.ellipse(0, -R * 0.42, R * 0.5, R * 0.44, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = 'rgba(180,255,120,0.9)';
+        ctx.beginPath(); ctx.arc(-R * 0.22, -R * 0.5, R * 0.1, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(R * 0.22, -R * 0.5, R * 0.1, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 蜈蚣主节 */
+      case 'seg': {
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(-R * 0.28, -R * 0.3, R * 0.16, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(R * 0.28, -R * 0.3, R * 0.16, 0, 6.28); ctx.fill();
+        ctx.fillStyle = 'rgba(255,240,200,0.9)';
+        ctx.beginPath(); ctx.arc(-R * 0.3, -R * 0.34, R * 0.06, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(R * 0.26, -R * 0.34, R * 0.06, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 古树 / 藤蔓 */
+      case 'tree': {
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, 0, R * 1.3, 0, 6.28); ctx.fill();
+        ctx.fillStyle = look.c;
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.95, 0, 6.28); ctx.fill();
+        itLeaf(ctx, R, look);
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, R * 0.1, R * 0.26, 0, 6.28); ctx.fill();
+        ctx.fillStyle = 'rgba(255,240,200,0.95)';
+        ctx.beginPath(); ctx.arc(-R * 0.11, R * 0.02, R * 0.07, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(R * 0.11, R * 0.02, R * 0.07, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 青蛙：鼓眼 + 背线 */
+      case 'frog': {
+        ctx.beginPath(); ctx.ellipse(0, R * 0.08, R * 1.12, R * 0.92, 0, 0, 6.28); ctx.fill();
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 0.9;
+        ctx.beginPath(); ctx.moveTo(-R * 0.5, R * 0.55); ctx.quadraticCurveTo(0, R * 0.2, R * 0.5, R * 0.55); ctx.stroke();
+        ctx.fillStyle = look.c;
+        ctx.beginPath(); ctx.arc(-R * 0.5, -R * 0.62, R * 0.34, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(R * 0.5, -R * 0.62, R * 0.34, 0, 6.28); ctx.fill();
+        eye(-0.5, -0.66, 0.18); eye(0.5, -0.66, 0.18);
+        break;
+      }
+      /* 水蛭 / 蠕虫：环纹 + 吸盘 */
+      case 'worm': {
+        const n = 4;
+        for (let i = n - 1; i >= 0; i--) {
+          const k = i / n;
+          ctx.fillStyle = i % 2 ? c2 : look.c;
+          ctx.beginPath();
+          ctx.ellipse(R * (0.7 - k * 1.3), Math.sin(t * 3 + i) * R * 0.12,
+            R * (0.62 - k * 0.16), R * (0.56 - k * 0.14), 0, 0, 6.28);
+          ctx.fill();
+        }
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(R * 0.78, 0, R * 0.16, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 螳螂：镰刀前肢 */
+      case 'scythe': {
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.2, R * 0.1); ctx.lineTo(-R * 1.0, -R * 0.7); ctx.lineTo(-R * 0.35, -R * 1.25);
+        ctx.moveTo(R * 0.2, R * 0.1); ctx.lineTo(R * 1.0, -R * 0.7); ctx.lineTo(R * 0.35, -R * 1.25);
+        ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, R * 0.2, R * 0.62, R * 0.95, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, -R * 0.68, R * 0.42, 0, 6.28); ctx.fill();
+        eye(-0.17, -0.72, 0.12); eye(0.17, -0.72, 0.12);
+        break;
+      }
+      /* 蝎子：双钳 + 上翘尾钩 */
+      case 'tail': {
+        ctx.strokeStyle = c2; ctx.lineWidth = lw * 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-R * 0.5, R * 0.1);
+        ctx.quadraticCurveTo(-R * 1.5, -R * 1.3, -R * 0.2, -R * 1.75);
+        ctx.stroke();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(-R * 0.18, -R * 1.75, R * 0.2, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R * 0.55, -R * 0.5, R * 0.32, R * 0.22, -0.5, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(R * 0.55, R * 0.2, R * 0.32, R * 0.22, 0.5, 0, 6.28); ctx.fill();
+        ctx.fillStyle = look.c;
+        ctx.beginPath(); ctx.ellipse(0, R * 0.3, R * 0.86, R * 0.7, 0, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, -R * 0.28, R * 0.4, 0, 6.28); ctx.fill();
+        eye(-0.16, -0.32, 0.11); eye(0.16, -0.32, 0.11);
+        break;
+      }
+      /* 蛇：盘曲身体 + 斑纹 */
+      case 'snake': {
+        ctx.strokeStyle = look.c; ctx.lineWidth = R * 0.62;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let i = 0; i <= 10; i++) {
+          const k = i / 10;
+          const x = -R * 1.3 + k * R * 2.4;
+          const y = Math.sin(k * Math.PI * 2.2 + t * 2.2) * R * 0.42;
+          i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+        }
+        ctx.stroke();
+        ctx.lineCap = 'butt';
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(R * 1.05, Math.sin(Math.PI * 2.2 + t * 2.2) * R * 0.42, R * 0.3, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 蚂蚁狮 / 食人花：大颚 */
+      case 'trap': {
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.86, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        for (let i = 0; i < 8; i++) {
+          const a = i / 8 * 6.28 + t * 0.4;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(a) * R * 0.75, Math.sin(a) * R * 0.75);
+          ctx.lineTo(Math.cos(a + 0.16) * R * 1.45, Math.sin(a + 0.16) * R * 1.45);
+          ctx.lineTo(Math.cos(a + 0.32) * R * 0.78, Math.sin(a + 0.32) * R * 0.78);
+          ctx.closePath(); ctx.fill();
+        }
+        ctx.fillStyle = 'rgba(255,235,120,0.9)';
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.3, 0, 6.28); ctx.fill();
+        break;
+      }
+      /* 鼹鼠 / 守卫：圆身 + 鼻尖 */
+      case 'round': {
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.ellipse(0, R * 0.72, R * 0.42, R * 0.24, 0, 0, 6.28); ctx.fill();
+        eye(-0.34, -0.24, 0.15); eye(0.34, -0.24, 0.15);
+        break;
+      }
+      /* Boss：外环 + 核心 + 眼 */
+      case 'boss': {
         F.Draw.glow(ctx, 0, 0, R * 2.2, look.c, 0.32);
         ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
-        ctx.strokeStyle = look.c2; ctx.lineWidth = 3;
+        ctx.strokeStyle = c2; ctx.lineWidth = Math.max(2, R * 0.12);
         ctx.beginPath(); ctx.arc(0, 0, R * 0.72, 0, 6.28); ctx.stroke();
-        ctx.fillStyle = look.c2;
-        ctx.beginPath(); ctx.arc(0, 0, R * 0.34, 0, 6.28); ctx.fill();
+        ctx.fillStyle = c2;
+        ctx.beginPath(); ctx.arc(0, 0, R * 0.32, 0, 6.28); ctx.fill();
+        eye(-0.42, -0.34, 0.15); eye(0.42, -0.34, 0.15);
         break;
+      }
       default:
         ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.28); ctx.fill();
+        eye(-0.3, -0.2, 0.14); eye(0.3, -0.2, 0.14);
     }
   },
 

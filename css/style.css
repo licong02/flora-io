@@ -81,6 +81,8 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
   background:rgba(13,17,23,.97);border:1px solid rgba(255,255,255,.14);
   border-radius:18px;z-index:20;box-shadow:0 24px 70px rgba(0,0,0,.7);
   backdrop-filter:blur(14px)}
+.hidden{display:none !important}
+
 .panel.hidden{display:none}
 .panel h3{font-size:16px;margin-bottom:12px;letter-spacing:.03em;color:#e8f0ff}
 .panel h3 small{font-size:11px;color:#6b7a94;font-weight:400;letter-spacing:.06em}
@@ -90,6 +92,49 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 .panel .close{margin-top:16px;width:100%;border:0;cursor:pointer;font-family:inherit;
   font-size:14px;font-weight:700;padding:12px;border-radius:11px;color:#04121a;
   background:linear-gradient(135deg,#5ee7ff,#7d8bff)}
+/* ---------- 账号 ---------- */
+#auth{width:min(92vw,410px);padding:18px 20px}
+#auth h3{margin-bottom:7px;display:flex;align-items:center;justify-content:space-between}
+.authx{cursor:pointer;font-size:14px;color:#6b7a94;line-height:1;padding:2px 4px;font-weight:400}
+.authx:hover{color:#dbe6f7}
+#auth .note{margin-bottom:9px;line-height:1.6}
+.authtabs{display:flex;gap:8px;margin-bottom:12px}
+.authtabs .tab{flex:1;padding:8px;border:1px solid rgba(255,255,255,.12);border-radius:9px;
+  background:rgba(255,255,255,.04);color:#9fb0c6;font-family:inherit;font-size:13px;
+  font-weight:700;cursor:pointer;transition:all .15s}
+.authtabs .tab.on{background:rgba(94,231,255,.14);border-color:rgba(94,231,255,.5);color:#5ee7ff}
+#auth input{width:100%;box-sizing:border-box;margin-bottom:8px;padding:9px 12px;
+  border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.05);
+  color:#dbe6f7;font-family:inherit;font-size:13.5px;outline:none;transition:border-color .15s}
+#auth input:focus{border-color:rgba(94,231,255,.6);background:rgba(94,231,255,.06)}
+#authMsg{min-height:15px;font-size:12px;color:#ff8fa3;margin-bottom:8px}
+/* 矮视口下让主按钮贴着面板底边，不用滚也能点 */
+#auth .close{position:sticky;bottom:-2px}
+#authMsg.ok{color:#63e6a8}
+.authskip{text-align:center;font-size:12px;color:#7f93ad;cursor:pointer;margin-top:10px;
+  text-decoration:underline;text-decoration-color:rgba(127,147,173,.35)}
+.authskip:hover{color:#a8bcd4}
+.whoami{display:flex;flex-direction:column;gap:4px;margin-bottom:18px;padding:14px;
+  border-radius:12px;background:rgba(94,231,255,.07);border:1px solid rgba(94,231,255,.22)}
+.whoami span{font-size:17px;font-weight:800;color:#5ee7ff;letter-spacing:.02em}
+.whoami small{font-size:11px;color:#7f93ad}
+.accrow{display:flex;gap:9px;margin-top:10px}
+.panel button.ghost{flex:1;padding:10px;border-radius:10px;cursor:pointer;font-family:inherit;
+  font-size:12.5px;font-weight:700;background:rgba(255,255,255,.05);color:#9fb0c6;
+  border:1px solid rgba(255,255,255,.12);transition:all .15s}
+.panel button.ghost:hover{background:rgba(255,255,255,.1);color:#dbe6f7}
+.panel button.ghost.danger{color:#ff9fb3;border-color:rgba(255,95,126,.3)}
+.panel button.ghost.danger:hover{background:rgba(255,95,126,.14)}
+#userline{display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  font-size:11px;color:#8fa0b8;margin-top:5px;cursor:pointer;transition:color .15s}
+#userline:hover{color:#c8d6e8}
+#savedot{width:6px;height:6px;border-radius:50%;background:#4a5568;display:block;transition:background .2s}
+#savedot.on{background:#63e6a8;box-shadow:0 0 7px #63e6a8}
+#savedot.off{background:#8a6bd6}
+@media(max-width:520px){
+  #userline{font-size:10px}
+}
+
 /* 背包要横向排 6 列，比通用面板宽一档 */
 #bag{width:min(94vw,560px);max-height:84vh}
 #baglist{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}

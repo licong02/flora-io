@@ -47,8 +47,142 @@ F.UI = {
       if (k === 'b') this.toggleBag();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
       if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');
-      if (k === 'escape') { this.el.bag.classList.add('hidden'); this.el.help.classList.add('hidden'); }
+      if (k === 'escape') {
+        this.el.bag.classList.add('hidden');
+        this.el.help.classList.add('hidden');
+        document.getElementById('auth').classList.add('hidden');
+      }
     });
+    this.initAuth(g);
+  },
+
+  /* ---------- 账号 ---------- */
+  initAuth(g) {
+    this.authEl = document.getElementById('auth');
+    this.authForm = document.getElementById('authForm');
+    this.authAcc = document.getElementById('authAccount');
+    this.authMode = 'login';
+    this._saveT = 0;
+    this._wasDead = false;
+
+    document.querySelectorAll('.authtabs .tab').forEach(b => {
+      b.onclick = () => {
+        this.authMode = b.dataset.mode;
+        document.querySelectorAll('.authtabs .tab').forEach(x => x.classList.toggle('on', x === b));
+        document.getElementById('authPw2').classList.toggle('hidden', this.authMode !== 'register');
+        document.getElementById('authGo').textContent = this.authMode === 'login' ? '登录' : '注册并开始';
+        this.authMsg('');
+      };
+    });
+
+    const submit = () => this.submitAuth();
+    document.getElementById('authGo').onclick = submit;
+    ['authName', 'authPw', 'authPw2'].forEach(id => {
+      document.getElementById(id).onkeydown = e => { if (e.key === 'Enter') submit(); };
+    });
+    document.getElementById('authSkip').onclick = () => this.authEl.classList.add('hidden');
+    document.getElementById('authX').onclick = () => this.authEl.classList.add('hidden');
+    document.getElementById('userline').onclick = () => this.openAccount();
+    document.getElementById('accSave').onclick = () => this.doSave(true);
+    document.getElementById('accLogout').onclick = () => {
+      this.doSave(false);
+      F.Account.logout();
+      location.reload();
+    };
+    document.getElementById('accWipe').onclick = () => {
+      if (!confirm('删除这个账号的存档？当前等级和花瓣会全部丢失。')) return;
+      F.Account.wipeSave();
+      this.banner('存档已删除');
+      this.openAccount();
+    };
+
+    addEventListener('beforeunload', () => {
+      if (F.Account.current()) F.Account.save(this.g.collectSave());
+    });
+
+    this.refreshUser();
+    if (F.Account.current()) {
+      const save = F.Account.load();
+      if (save && g.applySave(save)) this.banner(`欢迎回来，${F.Account.current()} · Lv.${save.level}`);
+    } else {
+      this.authEl.classList.remove('hidden');
+    }
+  },
+
+  authMsg(t, ok) {
+    const m = document.getElementById('authMsg');
+    m.textContent = t || '';
+    m.classList.toggle('ok', !!ok);
+  },
+
+  submitAuth() {
+    const name = (document.getElementById('authName').value || '').trim();
+    const pw = document.getElementById('authPw').value || '';
+    const pw2 = document.getElementById('authPw2').value || '';
+    this.authMsg('处理中…', true);
+    const isReg = this.authMode === 'register';
+    const p = isReg ? F.Account.register(name, pw, pw2) : F.Account.login(name, pw);
+    p.then(r => {
+      if (!r.ok) { this.authMsg(r.msg); return; }
+      this.afterAuth(r.name);
+    }).catch(() => this.authMsg('出错了，刷新页面再试'));
+  },
+
+  afterAuth(name) {
+    const g = this.g;
+    const save = F.Account.load();
+    let loaded = false;
+    if (save) loaded = g.applySave(save);
+    this.refreshUser();
+    this.authEl.classList.add('hidden');
+    if (loaded) this.banner(`欢迎回来，${name} · Lv.${g.player.level}`);
+    else {
+      this.banner(`欢迎，${name}`);
+      F.Account.save(g.collectSave());
+    }
+    this.setSaved(true);
+    this._slotKey = '';
+  },
+
+  refreshUser() {
+    const name = F.Account.current();
+    document.getElementById('uname').textContent = name || '未登录';
+    const dot = document.getElementById('savedot');
+    dot.className = name ? 'on' : '';
+    dot.title = name ? '已登录，自动保存中' : '未登录，进度不会保存';
+  },
+
+  setSaved(ok) {
+    const dot = document.getElementById('savedot');
+    if (!F.Account.current()) { dot.className = ''; return; }
+    dot.className = ok ? 'on' : 'off';
+  },
+
+  doSave(notify) {
+    if (!F.Account.current()) {
+      if (notify) this.banner('未登录，进度不会保存');
+      return;
+    }
+    const ok = F.Account.save(this.g.collectSave());
+    this.setSaved(ok);
+    if (notify) this.banner(ok ? '已保存' : '保存失败（可能是存储空间满了）');
+  },
+
+  openAccount() {
+    const name = F.Account.current();
+    if (!name) {
+      this.authForm.classList.remove('hidden');
+      this.authAcc.classList.add('hidden');
+    } else {
+      this.authForm.classList.add('hidden');
+      this.authAcc.classList.remove('hidden');
+      document.getElementById('accName').textContent = name;
+      const save = F.Account.load();
+      document.getElementById('accMeta').textContent = save
+        ? `Lv.${save.level} · ${save.kills} 击杀 · ${Math.floor((save.playtime || 0) / 60)} 分钟 · 上次保存 ${new Date(save.savedAt).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}`
+        : '还没有存档';
+    }
+    this.authEl.classList.remove('hidden');
   },
 
   toggleBag() {
@@ -98,6 +232,14 @@ F.UI = {
     const g = this.g, p = g.player;
     if (!p) return;
     const e = this.el;
+
+    // 自动存档：每 8 秒一次，死亡瞬间补存一次
+    if (F.Account.current()) {
+      this._saveT = (this._saveT || 0) + dt;
+      if (this._saveT > 8) { this._saveT = 0; this.doSave(false); }
+      if (p.dead && !this._wasDead) { this._wasDead = true; this.doSave(false); }
+      if (!p.dead) this._wasDead = false;
+    }
 
     e.lvl.textContent = p.level;
     const hpPct = Math.max(0, p.hp / p.maxHp);

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=6">
+<link rel="stylesheet" href="css/style.css?v=8">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -22,6 +22,7 @@
   <div class="meta">
     <div class="reg" id="reg">晨曦草原</div>
     <div class="stat"><b id="kills">0</b> 击杀</div>
+    <div class="user" id="userline"><span id="uname">未登录</span><i id="savedot" title="存档状态"></i></div>
   </div>
 </div>
 
@@ -46,6 +47,35 @@
 
 <!-- 事件横幅 -->
 <div id="banner"></div>
+
+<!-- 账号 -->
+<div id="auth" class="panel hidden">
+  <h3>花游 · Flora.io <span class="authx" id="authX" title="关闭">✕</span></h3>
+  <p class="note" style="margin-bottom:14px">登录后自动存档：等级、经验、花瓣、背包、站位。进度存在本机浏览器里。</p>
+  <div id="authForm">
+    <div class="authtabs">
+      <button class="tab on" data-mode="login">登录</button>
+      <button class="tab" data-mode="register">注册</button>
+    </div>
+    <input id="authName" placeholder="用户名" maxlength="16" autocomplete="username" autocapitalize="off">
+    <input id="authPw" type="password" placeholder="密码" maxlength="40" autocomplete="current-password">
+    <input id="authPw2" type="password" placeholder="再输一次密码" maxlength="40" class="hidden" autocomplete="new-password">
+    <div id="authMsg"></div>
+    <button id="authGo" class="close">登录</button>
+    <p class="authskip" id="authSkip">先随便玩玩（不保存进度）</p>
+  </div>
+  <div id="authAccount" class="hidden">
+    <div class="whoami"><span id="accName">—</span><small id="accMeta"></small></div>
+    <button id="accSave" class="close">立即保存</button>
+    <div class="accrow">
+      <button id="accLogout" class="ghost">登出</button>
+      <button id="accWipe" class="ghost danger">删除存档</button>
+    </div>
+    <p class="note" style="margin-top:12px">关闭游戏窗口会自动保存；每 8 秒也会存一次。</p>
+  </div>
+  <p class="note" style="opacity:.5;margin-top:14px;font-size:10.5px">
+    账号与存档仅存于本机 localStorage，换设备或清除浏览器数据会丢失。</p>
+</div>
 
 <!-- 死亡 -->
 <div id="death" class="hidden">
@@ -86,14 +116,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=6"></script>
-<script src="js/engine.js?v=6"></script>
-<script src="js/sfx.js?v=6"></script>
-<script src="js/entities.js?v=6"></script>
-<script src="js/mobs.js?v=6"></script>
-<script src="js/game.js?v=6"></script>
-<script src="js/render.js?v=6"></script>
-<script src="js/ui.js?v=6"></script>
-<script src="js/main.js?v=6"></script>
+<script src="js/data.js?v=8"></script>
+<script src="js/account.js?v=8"></script>
+<script src="js/engine.js?v=8"></script>
+<script src="js/sfx.js?v=8"></script>
+<script src="js/entities.js?v=8"></script>
+<script src="js/mobs.js?v=8"></script>
+<script src="js/game.js?v=8"></script>
+<script src="js/render.js?v=8"></script>
+<script src="js/ui.js?v=8"></script>
+<script src="js/main.js?v=8"></script>
 </body>
 </html>
