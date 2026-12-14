@@ -438,9 +438,12 @@ F.Game = class {
   }
 
   nearestMob(x, y, range) {
+    const p = this.player;
     let best = null, bd = range * range;
     for (const m of this.mobs) {
       if (m.dead) continue;
+      // 等级没到 Boss 门槛时不自动瞄准它：否则远程花瓣会从 420px 外把蜂后「拉」过来
+      if (m.boss && p && p.level < (m.def.bossLv || 1)) continue;
       const d = F.Util.dist2(x, y, m.x, m.y);
       if (d < bd) { bd = d; best = m; }
     }
