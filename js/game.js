@@ -644,7 +644,7 @@ F.Game = class {
   }
 
   /* ---------- 合成 ---------- */
-  combine() {
+  combine(silent) {
     const p = this.player;
     const all = [...p.petals, ...p.inventory].filter(x => F.rIdx(x.rarity) < 10);
     const byR = {};
@@ -664,14 +664,34 @@ F.Game = class {
           const inst = F.makePetal(use[0].pid, nextR);
           p.equip(inst);
           p.recompute();
-          this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`);
+          if (!silent) this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`);
+          this._lastOk = true;
         } else {
-          this.banner('合成失败 · 损失 2 片');
+          // 规格：失败只损失 2 片，另外 3 片退回
+          for (let k = 0; k < 3; k++) p.equip(use[k]);
+          p.recompute();
+          if (!silent) this.banner('合成失败 · 损失 2 片');
+          this._lastOk = false;
         }
         return true;
       }
     }
-    this.banner('没有可合成的 5 片同档花瓣');
+    if (!silent) this.banner('没有可合成的 5 片同档花瓣');
     return false;
+  }
+
+  /* 一键合成：反复调用 combine，直到凑不出 5 片同档（每次净减 ≥2 片，必然收敛） */
+  combineAll() {
+    let ok = 0, fail = 0, guard = 0;
+    while (guard++ < 2000 && this.combine(true)) {
+      if (this._lastOk) ok++; else fail++;
+    }
+    if (ok + fail === 0) {
+      this.banner('没有可合成的花瓣（要 5 片同档）');
+      return { ok: 0, fail: 0 };
+    }
+    if (F.SFX) F.SFX.levelup();
+    this.banner(`一键合成：成功 ${ok} 次${fail ? '，失败 ' + fail + ' 次' : ''}`);
+    return { ok, fail };
   }
 };

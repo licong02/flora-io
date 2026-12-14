@@ -26,6 +26,7 @@ F.UI = {
     this.miniCtx = this.el.mini.getContext('2d');
     this.lastBanner = '';
     document.getElementById('btnCombine').onclick = () => g.combine();
+    document.getElementById('btnCombineAll').onclick = () => g.combineAll();
     document.getElementById('btnBag').onclick = () => this.toggleBag();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
     // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
@@ -44,6 +45,7 @@ F.UI = {
     addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
       if (k === 'c') g.combine();
+      if (k === 'x') g.combineAll();
       if (k === 'b') this.toggleBag();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
       if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');

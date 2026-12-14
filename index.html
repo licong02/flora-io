@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=9">
+<link rel="stylesheet" href="css/style.css?v=10">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -31,7 +31,8 @@
 
 <!-- 按钮 -->
 <div id="btns">
-  <button id="btnCombine" title="5 片同档花瓣 → 升一档">合成 <kbd>C</kbd></button>
+  <button id="btnCombine" title="合一次：5 片同档花瓣 → 升一档">合成 <kbd>C</kbd></button>
+  <button id="btnCombineAll" title="把所有能凑满 5 片同档的花瓣一次合完">一键合成 <kbd>X</kbd></button>
   <button id="btnBag" title="背包与图鉴">背包 <kbd>B</kbd></button>
   <button id="btnHelp" title="帮助">? </button>
 </div>
@@ -117,7 +118,9 @@
       归零则碎裂，短暂充能后满耐久复原（槽位下方的细条就是耐久）</li>
     <li><b>花瓣会格挡</b>：朝攻击方向的花瓣先替你挨打，代价是耐久骤降</li>
     <li>踩过掉落的花瓣即可拾取（5 秒内仅击杀者能捡）</li>
-    <li><b>C</b> 合成 · <b>B</b> 背包 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li><b>一键合成</b>会把当前所有能凑满 5 片同档的花瓣连合到底，品质一路往上顶；
+      失败只损失 2 片，另外 3 片退回</li>
     <li><b>换装</b>：按 <b>B</b> 打开背包，点「装备」即时上阵、点「卸下」收回；
       背包里每片都标了实际数值和耐久，槽满时新装备会顶替战力最低的一片</li>
     <li>每 5 级 +1 花瓣槽（上限 12）</li>
@@ -129,15 +132,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=9"></script>
-<script src="js/account.js?v=9"></script>
-<script src="js/engine.js?v=9"></script>
-<script src="js/sfx.js?v=9"></script>
-<script src="js/entities.js?v=9"></script>
-<script src="js/mobs.js?v=9"></script>
-<script src="js/game.js?v=9"></script>
-<script src="js/render.js?v=9"></script>
-<script src="js/ui.js?v=9"></script>
-<script src="js/main.js?v=9"></script>
+<script src="js/data.js?v=10"></script>
+<script src="js/account.js?v=10"></script>
+<script src="js/engine.js?v=10"></script>
+<script src="js/sfx.js?v=10"></script>
+<script src="js/entities.js?v=10"></script>
+<script src="js/mobs.js?v=10"></script>
+<script src="js/game.js?v=10"></script>
+<script src="js/render.js?v=10"></script>
+<script src="js/ui.js?v=10"></script>
+<script src="js/main.js?v=10"></script>
 </body>
 </html>
