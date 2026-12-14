@@ -24,6 +24,10 @@ F.Player = class {
     this.dead = false;
     this.respawnAt = 0;
     this.invuln = 0;
+    this.slowT = 0;            // 蛛网 / 沙暴减速
+    this.stunT = 0;            // 食人花禁锢
+    this.poisonT = 0;          // 敌方毒弹中毒
+    this.poisonDps = 0;
     this.shieldHp = 0;
     this.bubbleReady = 0;
     this.iframe = 0;
@@ -91,18 +95,35 @@ F.Player = class {
   }
 
   /* 装备花瓣 */
-  /* 战力评分：稀有度优先，同档再比伤害/护甲 */
+  /* 战力评分：稀有度优先，同档再比实际数值。
+     注意换算要按「等效输出」而不是按点数：1 点护甲（0.25 = 25% 减伤）远不如
+     1 点伤害（10 = 每 0.5 秒 10 伤害）。早先 armor×120 让拾到一片甲壳就把
+     攻击花瓣全顶掉，玩家手里只剩防御件、一只怪也打不死。 */
   score(inst) {
     const v = F.petalStats(inst);
-    return F.rIdx(inst.rarity) * 1000 + (v.dmg || 0) + (v.armor || 0) * 120 + (v.regen || 0) * 6;
+    return F.rIdx(inst.rarity) * 1000
+      + Math.round((v.dmg || 0) * 6 + (v.armor || 0) * 60 + (v.regen || 0) * 4
+        + (v.speed || 0) * 100 + (v.lifesteal || 0) * 100 + (v.luck || 0) * 0.5
+        + (v.push || 0) * 0.3);
   }
 
   equip(inst) {
+    const isAtk = x => { const d = F.petal(x.pid); return d && d.t === 'attack'; };
     if (this.petals.length >= this.slots) {
       // 槽满：换掉战力最低的一片（同稀有度也按实际数值比）
       let worst = 0;
       for (let i = 1; i < this.petals.length; i++) {
         if (this.score(this.petals[i]) < this.score(this.petals[worst])) worst = i;
+      }
+      if (isAtk(inst)) {
+        // 新来的攻击花瓣优先顶替最弱的非攻击槽，输出位比辅助值钱
+        for (let i = 0; i < this.petals.length; i++) {
+          if (!isAtk(this.petals[i]) && this.score(this.petals[i]) < this.score(this.petals[worst])) worst = i;
+        }
+      } else {
+        // 自动换装不允许把攻击花瓣换到少于 2 片（否则拾到防御件就再也打不死怪）
+        const atkCount = this.petals.filter(isAtk).length;
+        if (isAtk(this.petals[worst]) && atkCount <= 2) { this.inventory.push(inst); return false; }
       }
       if (this.score(inst) <= this.score(this.petals[worst])) {
         this.inventory.push(inst); return false;
@@ -231,9 +252,10 @@ F.Projectile = class {
     // boom 回程
     if (this.mode === 'boom') {
       const distHome = F.Util.dist(this.x, this.y, this.owner.x, this.owner.y);
-      if (this.phase === 'out' && distHome > 170) this.phase = 'back';
+      // 只在“出→回”翻转的那一帧清空命中表（回程可以再打一次）；
+      // 之前放在 phase==='back' 里每帧清 → 贴着的怪每帧吃一次伤害
+      if (this.phase === 'out' && distHome > 170) { this.phase = 'back'; this.hitSet.clear(); }
       if (this.phase === 'back') {
-        this.hitSet.clear();
         const a = Math.atan2(this.owner.y - this.y, this.owner.x - this.x);
         const sp = 420;
         this.vx = Math.cos(a) * sp; this.vy = Math.sin(a) * sp;

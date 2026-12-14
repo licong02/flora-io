@@ -101,7 +101,7 @@ F.MOBS = [
   { id:'hopper', n:'蚱蜢', reg:'meadow', hp:25, dmg:4, spd:130, ai:'flee', cap:'rare', drop:[['p31',5],['p01',40]] },
   { id:'butterfly', n:'蝴蝶', reg:'meadow', hp:20, dmg:2, spd:110, ai:'passive', cap:'legendary', drop:[['p04',8],['p29',5]] },
   { id:'mole', n:'草原鼹鼠', reg:'meadow', hp:60, dmg:12, spd:60, ai:'burrow', cap:'rare', drop:[['p27',10],['p17',10]] },
-  { id:'queenbee', n:'巨型蜂后', reg:'meadow', hp:3000, dmg:30, spd:60, ai:'boss_queen', cap:'legendary', boss:true, drop:[['p03',100],['p25',30],['p20',20]] },
+  { id:'queenbee', n:'巨型蜂后', reg:'meadow', hp:3000, dmg:30, spd:60, ai:'boss_queen', cap:'legendary', boss:true, bossLv:6, drop:[['p03',100],['p25',30],['p20',20]] },
 
   /* 区域二：幽暗森林 */
   { id:'beetle', n:'甲虫', reg:'forest', hp:200, dmg:25, spd:40, ai:'charge', cap:'legendary', drop:[['p17',25],['p18',15]] },
@@ -110,7 +110,7 @@ F.MOBS = [
   { id:'moth', n:'飞蛾', reg:'forest', hp:60, dmg:12, spd:100, ai:'chaser', cap:'legendary', drop:[['p30',8],['p04',10]] },
   { id:'centipede', n:'蜈蚣', reg:'forest', hp:500, dmg:35, spd:70, ai:'segment', cap:'mythic', drop:[['p06',8]] },
   { id:'treant', n:'古树守卫', reg:'forest', hp:400, dmg:22, spd:35, ai:'ranged', cap:'mythic', drop:[['p09',8],['p26',10]] },
-  { id:'centiking', n:'千足之王', reg:'forest', hp:15000, dmg:50, spd:90, ai:'boss_centipede', cap:'ultra', boss:true, drop:[['p06',40],['p03',15]] },
+  { id:'centiking', n:'千足之王', reg:'forest', hp:15000, dmg:50, spd:90, ai:'boss_centipede', cap:'ultra', boss:true, bossLv:15, drop:[['p06',40],['p03',15]] },
 
   /* 区域三：幽谷湿地 */
   { id:'frog', n:'青蛙', reg:'wetland', hp:150, dmg:25, spd:50, ai:'jump', cap:'mythic', drop:[['p22',12],['p21',10]] },
@@ -118,7 +118,7 @@ F.MOBS = [
   { id:'leech', n:'水蛭', reg:'wetland', hp:180, dmg:18, spd:65, ai:'leech', cap:'mythic', drop:[['p34',8],['p17',12]] },
   { id:'dragonfly', n:'蜻蜓', reg:'wetland', hp:130, dmg:28, spd:130, ai:'weave', cap:'mythic', drop:[['p33',10],['p04',10]] },
   { id:'mantis', n:'螳螂', reg:'wetland', hp:300, dmg:40, spd:70, ai:'sweep', cap:'mythic', drop:[['p10',8],['p26',10]] },
-  { id:'giantfrog', n:'深潭巨蛙', reg:'wetland', hp:30000, dmg:60, spd:55, ai:'boss_frog', cap:'super', boss:true, drop:[['p38',100],['p21',15]] },
+  { id:'giantfrog', n:'深潭巨蛙', reg:'wetland', hp:30000, dmg:60, spd:55, ai:'boss_frog', cap:'super', boss:true, bossLv:25, drop:[['p38',100],['p21',15]] },
 
   /* 区域四：烈日沙漠 */
   { id:'scorpion', n:'沙蝎', reg:'desert', hp:220, dmg:30, spd:70, ai:'chaser', cap:'mythic', drop:[['p06',12],['p23',10]] },
@@ -126,14 +126,14 @@ F.MOBS = [
   { id:'snake', n:'响尾蛇', reg:'desert', hp:400, dmg:30, spd:45, ai:'vshot', cap:'mythic', drop:[['p12',8],['p06',10]] },
   { id:'vulture', n:'秃鹫', reg:'desert', hp:280, dmg:30, spd:105, ai:'steal', cap:'mythic', drop:[['p13',8],['p04',10]] },
   { id:'antlion', n:'蚁狮', reg:'desert', hp:800, dmg:45, spd:20, ai:'trap', cap:'super', drop:[['p14',6],['p23',10]] },
-  { id:'sandworm', n:'沙虫王', reg:'desert', hp:50000, dmg:80, spd:75, ai:'boss_worm', cap:'hyper', boss:true, drop:[['p39',50],['p11',15]] },
+  { id:'sandworm', n:'沙虫王', reg:'desert', hp:50000, dmg:80, spd:75, ai:'boss_worm', cap:'hyper', boss:true, bossLv:35, drop:[['p39',50],['p11',15]] },
 
   /* 区域五：花冠核心 */
   { id:'vine', n:'荆棘藤蔓', reg:'core', hp:500, dmg:35, spd:0, ai:'turret', cap:'hyper', drop:[['p19',8],['p01',15]] },
   { id:'guard', n:'花妖守卫', reg:'core', hp:700, dmg:45, spd:100, ai:'guard', cap:'hyper', drop:[['p15',6],['p05',12]] },
   { id:'prisma', n:'幻彩蝶', reg:'core', hp:150, dmg:5, spd:140, ai:'passive', cap:'hyper', drop:[['p37',80],['p29',20]] },
   { id:'carnivore', n:'食人花', reg:'core', hp:1200, dmg:60, spd:0, ai:'swallow', cap:'hyper', drop:[['p16',6],['p05',10]] },
-  { id:'worldbloom', n:'世界之花', reg:'core', hp:200000, dmg:100, spd:0, ai:'boss_world', cap:'omega', boss:true, drop:[['p24',100],['p15',10]] }
+  { id:'worldbloom', n:'世界之花', reg:'core', hp:200000, dmg:100, spd:0, ai:'boss_world', cap:'omega', boss:true, bossLv:45, drop:[['p24',100],['p15',10]] }
 ];
 
 /* Boss 不在区域 mobs 数组里，需单独刷新 */
@@ -167,6 +167,9 @@ F.regionAt = (x, y) => {
   }
   return null;
 };
+
+/* 每个区域的常驻怪量按面积给：固定 13 只时，1800×1800 的荒漠比草原空旷 2 倍多 */
+F.regionMobTarget = r => Math.max(9, Math.min(26, Math.round(r.w * r.h / 110000)));
 
 /* ---------- 6. 掉落判定 ---------- */
 F.rollRarity = (killer, mob, petal) => {

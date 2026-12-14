@@ -22,6 +22,7 @@ F.Mob = class {
     this.state = 'idle';
     this.stateT = 0;
     this.cd = 0;
+    this.skillCd = 0;          // 独立技能计时器（不和接触伤害共用 cd）
     this.ang = Math.random() * 6.28;
     this.wander = Math.random() * 6.28;
     this.stunT = 0; this.slowT = 0; this.slowMul = 1;
@@ -60,10 +61,12 @@ F.Mob = class {
       if (dToP > 460 && this.t - this.lastHurt > 3) this.aggro = false;
       if (dToP > 900) this.aggro = false;
     }
-    // Boss 资格门槛：未达区域推荐等级的玩家不触发 Boss 的主动追击（但打它就会被还手）
+    // Boss 资格门槛：等级不够的玩家不触发 Boss 的主动追击（但打它就会被还手）。
+    // 用 Boss 自己的 bossLv，而不是区域最低等级 —— 草原 lv[0]=1，导致 1 级
+    // 出村就被 3000 血的蜂后追着打。
     if (this.boss && !this.aggro) {
       const reg = F.REGIONS.find(r => r.id === this.def.reg);
-      const minLv = reg && reg.lv ? reg.lv[0] : 1;
+      const minLv = this.def.bossLv || (reg && reg.lv ? reg.lv[0] : 1);
       if (p.level < minLv) return;
     }
     // Boss 领地硬约束：跳跃/冲锋会把位置瞬移过去，必须在每帧末尾钳回来
@@ -99,6 +102,7 @@ F.Mob = class {
     }
     this.stateT += dt;
     this.cd = Math.max(0, this.cd - dt);
+    this.skillCd = Math.max(0, this.skillCd - dt);
     this.hitFlash = Math.max(0, this.hitFlash - dt);
     this.stunT = Math.max(0, this.stunT - dt);
     this.slowT = Math.max(0, this.slowT - dt);
@@ -158,7 +162,11 @@ F.Mob = class {
           if (dist < 140 && this.cd <= 0) { this.state = 'dive'; this.stateT = 0; }
         } else if (this.state === 'dive') {
           if (this.stateT > 1.2) {
-            this.state = 'rise'; this.x = p.x; this.y = p.y; this.stateT = 0;
+            // 破土位置偏离玩家 28px（原来直接传送到玩家脚下 —— 正好落在花瓣轨道内侧，
+            // 之后 moveTo 的死区让它永远停在怀里，玩家打不到、它一直咬）
+            const a = Math.random() * 6.28;
+            this.state = 'rise'; this.x = p.x + Math.cos(a) * 28; this.y = p.y + Math.sin(a) * 28;
+            this.stateT = 0;
             F.game.particles.spawn(this.x, this.y, { n: 14, color: '#8b6b3f', spMax: 180 });
           }
         } else if (this.state === 'rise') {
@@ -371,9 +379,14 @@ F.Mob = class {
       }
       case 'boss_queen': {
         this.bossTick(dt, p, dist, toward);
-        if (this.cd <= 0) {
-          this.cd = this.hp / this.maxHp < 0.3 ? 6 : 10;
-          for (let i = 0; i < 4; i++) {
+        // 技能用独立计时器：cd 会被 touchDamage / 反伤重置，贴在玩家身上时
+        // 技能反而永远放不出来，脱战后又每 1 秒狂召 4 只蚂蚁（草原变蚁窝）
+        if (this.skillCd <= 0 && (this.aggro || dist < 520)) {
+          this.skillCd = this.hp / this.maxHp < 0.3 ? 6 : 10;
+          // 召唤上限：同区域最多 10 只工蚁，满了就不再召，避免无限累积
+          const ants = F.game.mobs.filter(m => m.id === 'ant' && m.def.reg === this.def.reg).length;
+          const room = Math.max(0, 10 - ants);
+          for (let i = 0; i < Math.min(4, room); i++) {
             const a = Math.random() * 6.28;
             F.game.spawnMob('ant', this.x + Math.cos(a) * 60, this.y + Math.sin(a) * 60);
           }
@@ -439,7 +452,7 @@ F.Mob = class {
             F.game.particles.spawn(this.x, this.y, { n: 26, color: '#d9b26a', spMax: 260 });
           }
         }
-        if (this.cd <= 0) { this.cd = 30; F.game.sandstorm(); }
+        if (this.skillCd <= 0 && (this.aggro || dist < 700)) { this.skillCd = 30; F.game.sandstorm(); }
         this.touchDamage(p, dist);
         break;
       }

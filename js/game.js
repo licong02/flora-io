@@ -130,7 +130,7 @@ F.Game = class {
   spawnInitial() {
     for (const reg of F.REGIONS) {
       if (!reg.mobs) continue;
-      const n = Math.min(14, Math.max(7, Math.round(reg.w * reg.h / 160000)));
+      const n = F.regionMobTarget(reg);
       for (let i = 0; i < n; i++) {
         const id = F.Util.pick(reg.mobs);
         let x, y, tries = 0;
@@ -187,6 +187,17 @@ F.Game = class {
       if (p.bubbleReady > 0) p.bubbleReady -= dt;
       if (p.invuln > 0) p.invuln -= dt;
       if (p.iframe > 0) p.iframe -= dt;
+      if (p.slowT > 0) p.slowT -= dt;
+      if (p.stunT > 0) p.stunT -= dt;
+      // 中毒（敌方毒弹）：持续掉血，安全区内不结算
+      if (p.poisonT > 0) {
+        p.poisonT -= dt;
+        if (!(p.region && p.region.safe)) {
+          p.hp -= p.poisonDps * dt;
+          if (p.hp <= 0) { this.killPlayer(p, null); }
+        }
+        if (p.poisonT <= 0) p.poisonDps = 0;
+      }
       // 脱战 3 秒后花瓣缓慢自愈（约 7 秒回满），安全区则是 1.5 秒
       if (this.t - p.lastHurt > 3) {
         for (const inst of p.petals) {
@@ -251,7 +262,7 @@ F.Game = class {
     for (const r of F.REGIONS) {
       if (!r.mobs) continue;
       const cnt = this.mobs.filter(m => m.def && m.def.reg === r.id).length;
-      const target = 13;
+      const target = F.regionMobTarget(r);
       if (cnt >= target) continue;
       const id = F.Util.pick(r.mobs);
       let x, y, tries = 0;
@@ -271,6 +282,8 @@ F.Game = class {
 
   movePlayer(dt) {
     const p = this.player;
+    p.region = F.regionAt(p.x, p.y);
+    if (p.stunT > 0) return;   // 被食人花禁锢：只能原地挨打
     const mv = this.input.moveVector();
     let vx = mv.x, vy = mv.y;
     // 鼠标/触摸方向（无键盘时）
@@ -280,14 +293,13 @@ F.Game = class {
       if (F.Util.dist(w.x, w.y, p.x, p.y) > 14) { vx = Math.cos(a); vy = Math.sin(a); }
     }
     if (vx || vy) {
-      const sp = p.s.speed;
+      // 蛛网 / 沙暴：减速 45%（slowT 由 hazard 每帧点亮）
+      const sp = p.s.speed * (p.slowT > 0 ? 0.55 : 1);
       p.x += vx * sp * dt;
       p.y += vy * sp * dt;
       p.facing = Math.atan2(vy, vx);
     }
-    // 区域边界（安全区除外）
-    const reg = F.regionAt(p.x, p.y);
-    p.region = reg;
+    p.region = F.regionAt(p.x, p.y);
   }
 
   /* ---------- 花瓣攻击 ---------- */
@@ -327,8 +339,15 @@ F.Game = class {
       if (['spin', 'status_poison', 'status_tear', 'status_grab', 'knockback', 'slow', 'lifesteal'].includes(mode) || def.t === 'attack' && mode === 'spin') {
         for (const m of this.mobs) {
           if (m.dead || inst.cdMap[m.uid] > 0) continue;
-          if (F.Util.dist(px, py, m.x, m.y) < F.C.PLAYER.petalRadius + m.r) {
-            inst.cdMap[m.uid] = def.cd;
+          // 贴到身上的怪（距离 < 自身半径 + 怪半径）也算命中：花瓣轨道半径 24，
+          // 小怪（鼹鼠 r=9）钻到怀里时在轨道内侧，纯按花瓣坐标判定永远打不到
+          const hit = F.Util.dist(px, py, m.x, m.y) < F.C.PLAYER.petalRadius + m.r
+            || F.Util.dist(p.x, p.y, m.x, m.y) < p.r + m.r;
+          if (hit) {
+            // 辅助花瓣（蒲公英/蛛丝/吸血瓣）的 def.cd 是 0：不能拿它当命中冷却，
+            // 否则 cdMap=0 每帧都判定命中 → 每秒 60 次伤害 + 耐久瞬间磨光
+            const hitCd = def.cd > 0 ? def.cd : 0.7;
+            inst.cdMap[m.uid] = hitCd;
             this.hitMob(m, (v.dmg || 10) * F.durFactor(inst), inst, p);
             if (v.dot) { m.poisonT = v.dotDur || 3; m.poisonDps = v.dot; }
             if (v.vuln) { m.vulnT = 5; }
@@ -464,18 +483,33 @@ F.Game = class {
 
   /* ---------- 弹道 ---------- */
   updateProjectiles(dt) {
+    const p = this.player;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
       pr.update(dt, this.mobs);
       let remove = pr.life <= 0;
 
-      if (!remove && pr.dmg > 0) {
+      // 敌方弹道（毒弹 / 飞剑）：只打玩家。之前这里没有分支，敌弹会穿过玩家去
+      // 误伤怪物、对玩家零威胁 —— 蛇和守卫的远程攻击形同虚设
+      if (!remove && pr.mode === 'enemy') {
+        if (!p.dead && F.Util.dist(pr.x, pr.y, p.x, p.y) < pr.r + p.r) {
+          p.takeDamage(pr.dmg, pr);
+          if (pr.status === 'venom' && !p.dead) {
+            p.poisonT = 3;
+            p.poisonDps = Math.max(p.poisonDps || 0, pr.dmg * 0.25);
+            this.floats.add(p.x, p.y - 24, '中毒', '#9dff6b', 12);
+          }
+          this.fxHit(pr.x, pr.y);
+          remove = true;
+        }
+      } else if (!remove && pr.dmg > 0) {
         for (const m of this.mobs) {
           if (m.dead || pr.hitSet.has(m.uid)) continue;
           if (pr.hits(m)) {
             pr.hitSet.add(m.uid);
-            m.hurt(pr.dmg * F.RARITY[pr.rarity].mult, pr.owner);
-            this.floats.add(m.x, m.y - m.r - 4, Math.round(pr.dmg * F.RARITY[pr.rarity].mult), '#9fe8ff', 12);
+            // pr.dmg 在生成时已经乘过稀有度（F.petalStats），不能再乘一次
+            m.hurt(pr.dmg, pr.owner);
+            this.floats.add(m.x, m.y - m.r - 4, Math.round(pr.dmg), '#9fe8ff', 12);
             if (pr.status === 'venom') { m.poisonT = 3; m.poisonDps = pr.dmg * 0.25; m.slowT = 2; m.slowMul = 0.6; }
             this.fxHit(pr.x, pr.y);
             if (!pr.pierce && pr.mode !== 'boom') { remove = true; break; }
@@ -534,12 +568,22 @@ F.Game = class {
       const h = this.hazards[i];
       h.t += dt;
       if (h.global) {
+        // 沙暴：全场减速（slowT 每帧续 0.12s，离开沙暴立刻恢复）
+        if (h.type === 'sand' && !p.dead) p.slowT = Math.max(p.slowT, 0.12);
         if (h.t > h.life) this.hazards.splice(i, 1);
         continue;
       }
       if (h.type === 'spore' || h.type === 'rain') {
         if (h.t >= (h.delay || 1)) {
-          if (!p.dead && F.Util.dist(h.x, h.y, p.x, p.y) < h.r) p.takeDamage(h.dmg, null);
+          // 玩家自己的孢子瓣（带 owner）炸怪；怪物孢子 / 花瓣雨（无 owner）才炸玩家
+          if (h.owner) {
+            for (const m of this.mobs) {
+              if (m.dead) continue;
+              if (F.Util.dist(h.x, h.y, m.x, m.y) < h.r + m.r) this.hitMob(m, h.dmg, null, p);
+            }
+          } else if (!p.dead && F.Util.dist(h.x, h.y, p.x, p.y) < h.r) {
+            p.takeDamage(h.dmg, null);
+          }
           this.particles.spawn(h.x, h.y, { n: 18, color: h.type === 'rain' ? '#ff6ba8' : '#63e6a8', spMax: 240 });
           this.hazards.splice(i, 1);
         }

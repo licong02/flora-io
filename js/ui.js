@@ -42,7 +42,17 @@ F.UI = {
       this.renderBag();
       if (F.SFX) F.SFX.pickup();
     };
+    this.el.petals.addEventListener('click', ev => {
+      const slot = ev.target.closest('.slot');
+      if (!slot) return;
+      const idx = [...this.el.petals.children].indexOf(slot);
+      const it = this.g.player.petals[idx];
+      if (it) this.banner(this.petalTitle(it));
+    });
     addEventListener('keydown', e => {
+      // 在用户名/密码框里打字时不要触发 C/X/B/P/M 快捷键
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
       if (k === 'c') g.combine();
       if (k === 'x') g.combineAll();
@@ -231,6 +241,20 @@ F.UI = {
     this.authEl.classList.remove('hidden');
   },
 
+  /* 花瓣槽提示：悬停看 title，点一下在横幅里看（手机也能用） */
+  petalTitle(it) {
+    const def = F.petal(it.pid), R = F.RARITY[it.rarity], v = F.petalStats(it);
+    const bits = [];
+    if (v.dmg) bits.push('伤害 ' + Math.round(v.dmg * 10) / 10);
+    if (v.armor) bits.push('护甲 ' + Math.round(v.armor * 100) + '%');
+    if (v.regen) bits.push('回血 ' + v.regen + '/s');
+    if (v.speed) bits.push('速度 +' + Math.round(v.speed * 100) + '%');
+    if (v.lifesteal) bits.push('吸血 ' + Math.round(v.lifesteal * 100) + '%');
+    if (v.luck) bits.push('幸运 ' + v.luck);
+    if (v.push) bits.push('击退 ' + v.push);
+    return `${def.n} · ${R.cn}${bits.length ? ' · ' + bits.join(' · ') : ''}`;
+  },
+
   toggleBag() {
     const el = this.el.bag;
     el.classList.toggle('hidden');
@@ -239,7 +263,9 @@ F.UI = {
 
   renderBag() {
     const g = this.g, p = g.player;
-    const items = [...p.petals.map(x => ({ ...x, eq: true })), ...p.inventory.map(x => ({ ...x, eq: false }))];
+    // 背包里按战力从高到低排：几十片的时候不用翻半天找能用的
+    const bag = p.inventory.slice().sort((a, b) => p.score(b) - p.score(a));
+    const items = [...p.petals.map(x => ({ ...x, eq: true })), ...bag.map(x => ({ ...x, eq: false }))];
     this.el.bagcount.textContent = `${items.length} 片 · 槽位 ${p.petals.length}/${p.slots}`;
     const statOf = v => {
       if (v.dmg) return `伤害 ${Math.round(v.dmg * 10) / 10}`;
@@ -293,7 +319,16 @@ F.UI = {
     e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
     const expPct = Math.min(1, p.exp / p.expNeeded);
     e.expfill.style.transform = `scaleX(${expPct})`;
-    e.reg.textContent = p.region ? p.region.n : '荒野';
+    const reg = p.region;
+    if (reg) {
+      // 走进远高于自身等级的区域时，在右上角标出推荐等级（红字提醒）
+      const danger = !reg.safe && reg.lv && p.level < reg.lv[0];
+      e.reg.textContent = danger ? `${reg.n} · 推荐 Lv.${reg.lv[0]}+` : reg.n;
+      e.reg.style.color = danger ? '#ff9fb3' : '';
+    } else {
+      e.reg.textContent = '荒野';
+      e.reg.style.color = '';
+    }
     e.kills.textContent = g.kills;
 
     // 花瓣槽：结构只在集合变化时重建，耐久条每帧只改 transform（避免 60fps 重排整块 DOM）
@@ -306,7 +341,7 @@ F.UI = {
         if (it) {
           const col = F.RARITY[it.rarity].c;
           const legend = F.rIdx(it.rarity) >= 4 ? ' legend' : '';
-          html += `<div class="slot${legend}">
+          html += `<div class="slot${legend}" title="${this.petalTitle(it)}">
               <span class="dot" style="background:${col};box-shadow:0 0 8px ${col}"></span>
               <i class="dur"></i></div>`;
         } else {

@@ -31,7 +31,7 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
   padding:0 8px}
 .slot{width:42px;height:42px;border-radius:11px;background:rgba(16,22,34,.82);
   border:1.5px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:center;
-  position:relative;backdrop-filter:blur(8px)}
+  position:relative;backdrop-filter:blur(8px);pointer-events:auto;cursor:pointer}
 .slot .dot{width:15px;height:9px;border-radius:50%;transform:rotate(-24deg)}
 .slot .cnt{position:absolute;right:-3px;bottom:-3px;font-size:8.5px;font-weight:800;
   background:#0d1117;border:1px solid rgba(255,255,255,.2);border-radius:5px;padding:0 3px;color:#c9d4e3}
