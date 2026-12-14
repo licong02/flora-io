@@ -181,6 +181,7 @@ F.Player = class {
 
     // 花瓣格挡（florr 核心）：朝向攻击来源的花瓣先承受伤害并损耗耐久
     if (source && typeof source.x === 'number' && this.petalPos && this.petalPos.length) {
+      const raw = dmg;
       const angToSrc = Math.atan2(source.y - this.y, source.x - this.x);
       for (const pp of this.petalPos) {
         const inst = pp.inst;
@@ -188,7 +189,7 @@ F.Player = class {
         if (Math.abs(F.Util.angDiff(angToSrc, pp.ang)) > 0.7) continue;
         if (F.game && F.game.damagePetal) F.game.damagePetal(inst, dmg * 0.85);
         dmg *= 0.3;
-        if (F.game) F.game.floats.add(this.x, this.y - 26, '格挡', '#7EEF6D', 11);
+        if (F.game && raw >= 3) F.game.floats.add(this.x, this.y - 26, '格挡', '#7EEF6D', 11);
         break;
       }
     }
@@ -216,7 +217,10 @@ F.Player = class {
     this.hp -= dmg;
     this.lastHurt = F.game.t;
     this.hitFlash = 0.18;
-    if (dmg > 0) F.game.floats.add(this.x + F.Util.rand(-6, 6), this.y - 16, '-' + Math.round(dmg), '#ff6b81', 13);
+    if (dmg > 0) {
+      const shown = Math.round(dmg);
+      if (shown > 0 && F.game) F.game.floats.add(this.x + F.Util.rand(-6, 6), this.y - 16, '-' + shown, '#ff6b81', 13);
+    }
     if (this.hp <= 0) F.game.killPlayer(this, source);
   }
 };
