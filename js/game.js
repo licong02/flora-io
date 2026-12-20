@@ -26,8 +26,11 @@ F.Game = class {
     this.kills = 0;
     this.nightT = 0;
     this.isNight = false;
+    this.nightMix = 0;         // 夜色过渡 0..1（平滑淡入淡出）
     this.eventMsg = '';
+    this.eventType = '';
     this.eventT = 0;
+    this.lastDeath = null;
     F.game = this;
     this.resize();
   }
@@ -256,9 +259,14 @@ F.Game = class {
     if (this.nightT > 300) {
       this.nightT = 0;
       this.isNight = !this.isNight;
-      this.banner(this.isNight ? '夜幕降临 · 沙蝎伤害翻倍 · 飞蛾出没' : '黎明 · 沙蝎归巢');
+      this.banner(this.isNight ? '夜幕降临 · 沙蝎伤害翻倍 · 飞蛾出没' : '黎明 · 沙蝎归巢', this.isNight ? 'warn' : '');
       if (F.SFX) F.SFX.boss();
       if (this.isNight) this.spawnNightMoths(p);
+    }
+    // 夜色淡入淡出（原来是一帧切换，太生硬）
+    const nightTarget = this.isNight ? 1 : 0;
+    if (Math.abs(this.nightMix - nightTarget) > 0.002) {
+      this.nightMix += (nightTarget - this.nightMix) * Math.min(1, dt * 1.2);
     }
     // Boss 重生
     if (this.bossRespawnAt) {
@@ -266,7 +274,7 @@ F.Game = class {
         if (this.t >= this.bossRespawnAt[reg]) {
           const b = F.BOSS_SPAWN[reg];
           if (b && this.spawnMob(b.id, b.x, b.y)) {
-            this.banner(F.mob(b.id).n + ' 再度苏醒');
+            this.banner(F.mob(b.id).n + ' 再度苏醒', 'danger');
             delete this.bossRespawnAt[reg];
           }
         }
@@ -345,7 +353,7 @@ F.Game = class {
         if (F.regionAt(p.x, ny)) p.y = ny;
         if (this.t - (this._edgeHintT || -99) > 4) {
           this._edgeHintT = this.t;
-          this.banner('前面是未开垦的迷雾荒原，先探索地图里的区域吧');
+          this.banner('前面是未开垦的迷雾荒原，先探索地图里的区域吧', 'warn');
         }
       }
       p.facing = Math.atan2(vy, vx);
@@ -617,7 +625,7 @@ F.Game = class {
     this.particles.spawn(x, y, { n: 16, color: '#5ee7ff', spMax: 220 });
   }
   sandstorm() {
-    this.banner('沙暴 · 全场减速');
+    this.banner('沙暴 · 全场减速', 'warn');
     this.hazards.push({ type: 'sand', x: 0, y: 0, t: 0, life: 10, global: true });
   }
 
@@ -705,7 +713,7 @@ F.Game = class {
       this.bossRespawnAt[m.def.reg] = this.t + F.BOSS_RESPAWN;
     }
     if (F.SFX) m.boss ? F.SFX.boss() : F.SFX.kill();
-    if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); this.ring(m.x, m.y, { r0: 30, r1: 430, life: 0.9, color: '#ff8fb3', w: 6 }); }
+    if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败', 'good'); this.ring(m.x, m.y, { r0: 30, r1: 430, life: 0.9, color: '#ff8fb3', w: 6 }); }
   }
 
   killPlayer(p, src) {
@@ -728,7 +736,8 @@ F.Game = class {
     p.recompute();
     this.particles.spawn(p.x, p.y, { n: 30, color: '#ff6b81', spMax: 260 });
     if (F.SFX) F.SFX.death();
-    this.banner('你凋零了 · ' + Math.ceil(F.C.PLAYER.respawnTime) + 's 后复活');
+    this.lastDeath = { drop: dropCount };
+    this.banner('你凋零了 · ' + Math.ceil(F.C.PLAYER.respawnTime) + 's 后复活', 'danger');
   }
 
   respawn() {
@@ -742,9 +751,9 @@ F.Game = class {
     this.cam.x = p.x; this.cam.y = p.y;
   }
 
-  banner(msg) {
-    this.eventMsg = msg; this.eventT = 3;
-    if (F.UI && F.UI.el && F.UI.el.banner) F.UI.banner(msg);
+  banner(msg, type) {
+    this.eventMsg = msg; this.eventT = 3; this.eventType = type || '';
+    if (F.UI && F.UI.el && F.UI.el.banner) F.UI.banner(msg, type);
   }
 
   /* 环形冲击波特效（只是一圈扩散描边，r 用世界坐标） */
@@ -777,13 +786,13 @@ F.Game = class {
           const inst = F.makePetal(use[0].pid, nextR);
           p.equip(inst);
           p.recompute();
-          if (!silent) this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`);
+          if (!silent) this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`, 'good');
           this._lastOk = true;
         } else {
           // 规格：失败只损失 2 片，另外 3 片退回
           for (let k = 0; k < 3; k++) p.equip(use[k]);
           p.recompute();
-          if (!silent) this.banner('合成失败 · 损失 2 片');
+          if (!silent) this.banner('合成失败 · 损失 2 片', 'warn');
           this._lastOk = false;
         }
         if (!silent) p.fillSlots();
@@ -801,13 +810,13 @@ F.Game = class {
       if (this._lastOk) ok++; else fail++;
     }
     if (ok + fail === 0) {
-      this.banner('没有可合成的花瓣（要 5 片同档）');
+      this.banner('没有可合成的花瓣（要 5 片同档）', 'warn');
       return { ok: 0, fail: 0 };
     }
     // 批量合成会用掉上阵的花瓣、结果又被保底规则挡回背包，结束后把空槽补满
     this.player.fillSlots();
     if (F.SFX) F.SFX.levelup();
-    this.banner(`一键合成：成功 ${ok} 次${fail ? '，失败 ' + fail + ' 次' : ''}`);
+    this.banner(`一键合成：成功 ${ok} 次${fail ? '，失败 ' + fail + ' 次' : ''}`, fail ? '' : 'good');
     return { ok, fail };
   }
 };

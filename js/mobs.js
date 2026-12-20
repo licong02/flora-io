@@ -50,7 +50,7 @@ F.Mob = class {
     this.hitFlash = 0.14;
     this.lastHurt = F.game.t;
     if (this.boss && !this.aggro && F.game) {
-      F.game.banner(this.name + ' 被激怒了！');
+      F.game.banner(this.name + ' 被激怒了！', 'danger');
       F.game.ring(this.x, this.y, { r0: 24, r1: 190, life: 0.5, color: '#ff5f7e', w: 5 });
     }
     this.aggro = true;

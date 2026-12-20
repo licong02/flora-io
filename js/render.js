@@ -1039,16 +1039,52 @@ F.Render = {
   },
 
   nightOverlay(g) {
-    if (!g.isNight) return;
-    const { ctx, W, H } = g;
-    ctx.fillStyle = 'rgba(18,26,58,0.34)';
+    const mx = g.nightMix || 0;
+    if (mx < 0.01) return;
+    const { ctx, W, H, cam } = g;
+    ctx.fillStyle = `rgba(18,26,58,${(0.34 * mx).toFixed(3)})`;
     ctx.fillRect(0, 0, W, H);
+    // 萤火虫（沙漠和核心没有）
+    const t = performance.now() / 1000;
+    const spanX = cam.w / cam.zoom + 260, spanY = cam.h / cam.zoom + 220;
+    for (let i = 0; i < 20; i++) {
+      const bx = cam.x + (F.Util.hash2(i * 7 + 1, 3) - 0.5) * spanX;
+      const by = cam.y + (F.Util.hash2(i * 3 + 5, 11) - 0.5) * spanY;
+      const reg = F.regionAt(bx, by);
+      if (!reg || reg.id === 'desert' || reg.id === 'core') continue;
+      const fx = bx + Math.sin(t * 0.45 + i * 1.7) * 26 + Math.sin(t * 0.21 + i) * 10;
+      const fy = by + Math.cos(t * 0.38 + i * 2.3) * 18;
+      const blink = 0.25 + 0.75 * Math.max(0, Math.sin(t * (0.8 + (i % 5) * 0.17) + i * 3.1));
+      const s = cam.worldToScreen(fx, fy);
+      if (s.x < -20 || s.y < -20 || s.x > W + 20 || s.y > H + 20) continue;
+      ctx.globalAlpha = 0.20 * mx * blink;
+      ctx.fillStyle = '#d8ff8a';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 7, 0, 6.2832); ctx.fill();
+      ctx.globalAlpha = 0.95 * mx * blink;
+      ctx.fillStyle = '#f6ffd0';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 1.7, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   },
 
   sandOverlay(g) {
     if (!g.hazards.some(h => h.global && h.type === 'sand')) return;
-    g.ctx.fillStyle = 'rgba(210,180,120,0.10)';
-    g.ctx.fillRect(0, 0, g.W, g.H);
+    const { ctx, W, H } = g;
+    const t = performance.now() / 1000;
+    ctx.fillStyle = 'rgba(210,180,120,0.10)';
+    ctx.fillRect(0, 0, W, H);
+    // 斜向飞沙（原来只有一层纯色罩，完全看不出在刮风）
+    ctx.strokeStyle = 'rgba(255,232,180,0.13)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    for (let i = 0; i < 26; i++) {
+      const sp = 360 + (i % 5) * 90;
+      const x = ((i * 173 + t * sp * 1.35) % (W + 160)) - 80;
+      const y = ((i * 97 + t * sp * 0.5) % (H + 120)) - 60;
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 44, y + 16);
+    }
+    ctx.stroke();
   }
 };
 

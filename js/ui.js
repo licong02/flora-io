@@ -300,7 +300,8 @@ F.UI = {
       const R = F.RARITY[it.rarity];
       const v = F.petalStats(it);
       const durPct = Math.round(100 * it.dur / it.maxDur);
-      return `<div class="bagrow${it.eq ? ' eq' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}">
+      return `<div class="bagrow${it.eq ? ' eq' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}" style="box-shadow:inset 3px 0 0 ${R.c}">`
+        + `
         <span class="dot" style="background:${R.c};box-shadow:0 0 8px ${R.c}66"></span>
         <span class="nm">${def.n}</span>
         <span class="rt" style="color:${R.c}">${R.cn}</span>
@@ -313,12 +314,14 @@ F.UI = {
       + '<div class="baghint">点击「装备」的花瓣即刻上阵；点击「卸下」收回背包</div>';
   },
 
-  banner(text) {
+  banner(text, type) {
     const b = this.el.banner;
     b.textContent = text;
+    b.classList.remove('good', 'warn', 'danger');
+    if (type) b.classList.add(type);
     b.classList.add('show');
     clearTimeout(this._bt);
-    this._bt = setTimeout(() => b.classList.remove('show'), 2400);
+    this._bt = setTimeout(() => b.classList.remove('show'), type === 'danger' ? 3200 : 2400);
   },
 
   update(dt) {
@@ -365,6 +368,7 @@ F.UI = {
       this._hpBar.classList.toggle('low', hpPct < 0.3);
     }
     e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
+    e.hptext.style.color = hpPct < 0.3 ? '#ffd0d8' : '';
     const expPct = Math.min(1, p.exp / p.expNeeded);
     e.expfill.style.transform = `scaleX(${expPct})`;
     const reg = p.region;
@@ -423,6 +427,10 @@ F.UI = {
       e.death.classList.remove('hidden');
       const left = Math.max(0, p.respawnAt - g.t);
       e.deathinfo.textContent = `${left.toFixed(1)} 秒后在花之村庄复活`;
+      const sub = document.getElementById('deathsub');
+      if (sub) sub.textContent = g.lastDeath
+        ? `掉落 ${g.lastDeath.drop} 片花瓣在倒下的地方 · 当前 ${g.kills} 击杀`
+        : '';
     } else {
       e.death.classList.add('hidden');
     }
@@ -452,7 +460,7 @@ F.UI = {
 
     if (g.eventT > 0 && g.eventMsg && g.eventMsg !== this.lastBanner) {
       this.lastBanner = g.eventMsg;
-      this.banner(g.eventMsg);
+      this.banner(g.eventMsg, g.eventType);
     }
     if (g.eventT <= 0) this.lastBanner = '';
 
