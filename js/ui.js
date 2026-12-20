@@ -360,6 +360,10 @@ F.UI = {
     e.lvl.style.setProperty('--exp', Math.round(expPctAll * 100));
     const hpPct = Math.max(0, p.hp / p.maxHp);
     e.hpfill.style.transform = `scaleX(${hpPct})`;
+    if (!this._hpBar) this._hpBar = document.querySelector('.bar.hp');
+    if (this._hpBar && this._hpBar.classList.contains('low') !== (hpPct < 0.3)) {
+      this._hpBar.classList.toggle('low', hpPct < 0.3);
+    }
     e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
     const expPct = Math.min(1, p.exp / p.expNeeded);
     e.expfill.style.transform = `scaleX(${expPct})`;

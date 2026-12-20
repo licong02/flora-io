@@ -202,3 +202,7 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 .slot .dot.ty-attack{width:14px;height:15px;clip-path:polygon(6% 0,100% 50%,6% 100%,26% 50%)}
 .slot .dot.ty-defense{width:14px;height:14px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
 .slot .dot.ty-special{width:15px;height:15px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
+
+/* 残血：血条呼吸闪烁 */
+.bar.hp.low i{animation:lowhp .62s ease-in-out infinite}
+@keyframes lowhp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.55) saturate(1.25)}}

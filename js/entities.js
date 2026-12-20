@@ -98,6 +98,7 @@ F.Player = class {
     }
     if (this.level !== levelBefore && F.game) {
       if (this.slots > slotsBefore) this.fillSlots();   // 新槽位直接从背包补上最好的一片
+      F.game.ring(this.x, this.y, { r0: 16, r1: 180, life: 0.6, color: '#ffe14d', w: 5 });
       const slotTxt = this.slots > slotsBefore ? ` · 花瓣槽 +${this.slots - slotsBefore}（${this.slots}）` : '';
       F.game.banner(`升级！Lv.${this.level}${slotTxt}`);
     }

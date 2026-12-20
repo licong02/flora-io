@@ -113,9 +113,14 @@ F.FloatText = class {
     for (const f of this.list) {
       const s = cam.worldToScreen(f.x, f.y);
       ctx.globalAlpha = Math.min(1, f.life * 1.4);
-      ctx.fillStyle = f.color;
       ctx.font = `700 ${f.size}px -apple-system,"PingFang SC",sans-serif`;
       ctx.textAlign = 'center';
+      // 先描一圈深色底，飘字压在亮背景（草、花瓣、特效）上也读得清
+      ctx.lineWidth = Math.max(2.2, f.size * 0.24);
+      ctx.strokeStyle = 'rgba(6,10,14,0.62)';
+      ctx.lineJoin = 'round';
+      ctx.strokeText(f.text, s.x, s.y);
+      ctx.fillStyle = f.color;
       ctx.fillText(f.text, s.x, s.y);
     }
     ctx.globalAlpha = 1;

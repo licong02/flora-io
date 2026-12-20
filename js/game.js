@@ -17,6 +17,7 @@ F.Game = class {
     this.pickups = [];
     this.hazards = [];     // 网/沙坑/水波
     this.slashes = [];     // 视觉
+    this.rings = [];       // 环形冲击波（升级 / Boss 激怒 / 击杀）
     this.paused = false;
     this.spawnTimer = 0;
     this.buildDecor();
@@ -244,6 +245,8 @@ F.Game = class {
     this.updateHazards(dt);
     for (const s of this.slashes) s.t += dt;
     if (this.slashes.length) this.slashes = this.slashes.filter(s => s.t < 0.32);
+    for (const r of this.rings) r.t += dt;
+    if (this.rings.length) this.rings = this.rings.filter(r => r.t < r.life);
     this.updatePickups(dt);
     this.particles.update(dt);
     this.floats.update(dt);
@@ -503,8 +506,13 @@ F.Game = class {
     const finalDmg = dmg * (crit ? F.C.CRIT_MULT : 1);
     m.hurt(finalDmg, p, crit);
     if (F.SFX) F.SFX.hit();
+    // 命中火花：暴击更大更亮，给「打到了」一点实感
+    this.particles.spawn(m.x, m.y, {
+      n: crit ? 6 : 2, color: crit ? '#ffe14d' : '#ffffff',
+      spMax: crit ? 240 : 120, spMin: 40
+    });
     this.floats.add(m.x + F.Util.rand(-22, 22), m.y - m.r - 2 - Math.random() * 24,
-      Math.round(finalDmg) + (crit ? '!' : ''), crit ? '#ffe14d' : '#fff', crit ? 15 : 12);
+      Math.round(finalDmg) + (crit ? '!' : ''), crit ? '#ffe14d' : '#fff', crit ? 16 : 12);
     if (p.s.lifesteal && finalDmg > 0) p.hp = Math.min(p.maxHp, p.hp + finalDmg * p.s.lifesteal * 0.35);
   }
 
@@ -697,7 +705,7 @@ F.Game = class {
       this.bossRespawnAt[m.def.reg] = this.t + F.BOSS_RESPAWN;
     }
     if (F.SFX) m.boss ? F.SFX.boss() : F.SFX.kill();
-    if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); }
+    if (m.boss) { this.cam.shake = 14; this.banner(m.name + ' 已被击败'); this.ring(m.x, m.y, { r0: 30, r1: 430, life: 0.9, color: '#ff8fb3', w: 6 }); }
   }
 
   killPlayer(p, src) {
@@ -737,6 +745,15 @@ F.Game = class {
   banner(msg) {
     this.eventMsg = msg; this.eventT = 3;
     if (F.UI && F.UI.el && F.UI.el.banner) F.UI.banner(msg);
+  }
+
+  /* 环形冲击波特效（只是一圈扩散描边，r 用世界坐标） */
+  ring(x, y, opt = {}) {
+    this.rings.push({
+      x, y, t: 0, life: opt.life || 0.5,
+      r0: opt.r0 || 10, r1: opt.r1 || 120,
+      color: opt.color || '#ffffff', w: opt.w || 4
+    });
   }
 
   /* ---------- 合成 ---------- */

@@ -495,6 +495,44 @@ F.Render = {
         ctx.fillStyle = 'rgba(157,255,107,0.85)';
         ctx.beginPath(); ctx.arc(s.x + R * 0.7, s.y - R * 0.7, 3, 0, 6.28); ctx.fill();
       }
+
+      // ---- 敌人技能预警（红圈/扇形，和实际判定半径一致，乘 zoom）----
+      const z = cam.zoom;
+      if (m.state === 'jump' && m.jumpTo) {
+        // 跳跃落点：落地一圈冲击波
+        const rad = (m.ai === 'boss_frog' ? 120 : 60) * z;
+        const k = Math.min(1, m.stateT / (m.ai === 'boss_frog' ? 0.55 : 0.6));
+        const w = cam.worldToScreen(m.jumpTo.x, m.jumpTo.y);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,96,120,${(0.25 + 0.55 * k).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,96,120,${(0.05 + 0.10 * k).toFixed(3)})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 6]);
+        ctx.beginPath(); ctx.arc(w.x, w.y, rad, 0, 6.28); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (m.state === 'wind' && m.ai === 'sweep' && m.sweepAng != null) {
+        // 螳螂横扫：1 秒蓄力，扇形 120px / ±45°
+        const k = Math.min(1, m.stateT / 1.0);
+        ctx.save();
+        ctx.translate(s.x, s.y);
+        ctx.fillStyle = `rgba(255,96,120,${(0.06 + 0.12 * k).toFixed(3)})`;
+        ctx.strokeStyle = `rgba(255,96,120,${(0.3 + 0.45 * k).toFixed(3)})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, 120 * z, m.sweepAng - Math.PI / 4, m.sweepAng + Math.PI / 4);
+        ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      } else if (m.state === 'erupt' && m.ai === 'boss_worm') {
+        // 沙虫王破土：站位就是落点，半径 100
+        const k = Math.min(1, m.stateT / 0.3);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255,150,90,${(0.3 + 0.5 * k).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,150,90,${(0.06 + 0.14 * k).toFixed(3)})`;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.arc(s.x, s.y, 100 * z, 0, 6.28); ctx.fill(); ctx.stroke();
+        ctx.restore();
+      }
     }
   },
 
@@ -830,17 +868,29 @@ F.Render = {
     F.Draw.glow(ctx, s.x, s.y, R * 3.2, '#5ee7ff', 0.22);
 
     // 花瓣（耐久越低越小、越暗；充能中不绘制）
+    // 轨道半径要和判定一致：世界坐标 24 + 花瓣 range，再乘 zoom（原来没乘 zoom 也没算 range）
+    const MELEE = ['spin', 'status_poison', 'status_tear', 'status_grab', 'knockback', 'slow', 'lifesteal'];
     const n = p.petals.length;
     p.petals.forEach((inst, i) => {
       if (inst.recharge > 0) return;
       const a = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
       const def = F.petal(inst.pid);
-      const rr = F.C.PLAYER.orbitRadius;
+      const rr = (F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0)) * cam.zoom;
       const px = s.x + Math.cos(a) * rr;
       const py = s.y + Math.sin(a) * rr;
       const col = F.RARITY[inst.rarity].c;
       const dr = inst.maxDur ? Math.max(0, inst.dur) / inst.maxDur : 1;
       const sc = 0.5 + 0.5 * dr;
+      // 近战旋转类：身后一段渐隐弧线，看得出来在转
+      if (MELEE.includes(def.m)) {
+        ctx.save();
+        ctx.globalAlpha = 0.15 + 0.10 * dr;
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 7 * sc;
+        ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.arc(s.x, s.y, rr, a - 0.62, a - 0.08); ctx.stroke();
+        ctx.restore();
+      }
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(a);
@@ -925,6 +975,39 @@ F.Render = {
     ctx.lineTo(-6 * sc, -5 * sc);
     ctx.closePath();
     ctx.fill();
+  },
+
+  /* 环形冲击波（升级 / Boss 激怒 / Boss 击杀） */
+  rings(g) {
+    const { ctx, cam } = g;
+    for (const r of g.rings) {
+      const k = Math.min(1, r.t / r.life);
+      const e = 1 - Math.pow(1 - k, 3);
+      const rad = (r.r0 + (r.r1 - r.r0) * e) * cam.zoom;
+      const s = cam.worldToScreen(r.x, r.y);
+      ctx.save();
+      ctx.strokeStyle = r.color;
+      ctx.globalAlpha = 0.85 * (1 - k);
+      ctx.lineWidth = r.w * (1 - k * 0.6);
+      ctx.beginPath(); ctx.arc(s.x, s.y, rad, 0, 6.2832); ctx.stroke();
+      ctx.restore();
+    }
+  },
+
+  /* 残血警示：红色边缘随心跳呼吸 */
+  lowHp(g) {
+    const p = g.player;
+    if (!p || p.dead) return;
+    const k = p.hp / p.maxHp;
+    if (k >= 0.34) return;
+    const a = (0.34 - k) / 0.34;
+    const pulse = 0.6 + 0.4 * Math.sin(performance.now() / 170);
+    const { ctx, W, H } = g;
+    const gr = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.30, W / 2, H / 2, Math.max(W, H) * 0.72);
+    gr.addColorStop(0, 'rgba(255,40,70,0)');
+    gr.addColorStop(1, `rgba(255,30,60,${(0.52 * a * pulse).toFixed(3)})`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, W, H);
   },
 
   /* 触屏摇杆：按住左半屏时的底座 + 摇杆头（只有触摸时才有） */

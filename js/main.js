@@ -35,11 +35,13 @@
     F.Render.pickups(g);
     F.Render.mobs(g);
     F.Render.projectiles(g);
+    F.Render.rings(g);
     F.Render.player(g);
     g.particles.draw(g.ctx, g.cam);
     F.Render.nightOverlay(g);
     F.Render.sandOverlay(g);
     F.Render.vignette(g);
+    F.Render.lowHp(g);
     F.Render.joystick(g);
     g.floats.draw(g.ctx, g.cam);
 
