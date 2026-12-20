@@ -137,6 +137,21 @@ F.Player = class {
     return true;
   }
 
+  /* 把背包里战力最高的花瓣补进空槽（一键合成用完上阵花瓣后，别留下空槽） */
+  fillSlots() {
+    let changed = false;
+    while (this.petals.length < this.slots && this.inventory.length) {
+      let bi = 0;
+      for (let i = 1; i < this.inventory.length; i++) {
+        if (this.score(this.inventory[i]) > this.score(this.inventory[bi])) bi = i;
+      }
+      this.petals.push(this.inventory.splice(bi, 1)[0]);
+      changed = true;
+    }
+    if (changed) this.recompute();
+    return changed;
+  }
+
   /* 手动切换：从背包装备一片（槽满则与指定槽位交换，默认换战力最低的） */
   equipFromBag(uid, slotIdx) {
     const i = this.inventory.findIndex(x => String(x.uid) === String(uid));

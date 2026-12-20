@@ -92,8 +92,8 @@ F.UI = {
     ['authName', 'authPw', 'authPw2'].forEach(id => {
       document.getElementById(id).onkeydown = e => { if (e.key === 'Enter') submit(); };
     });
-    document.getElementById('authSkip').onclick = () => this.authEl.classList.add('hidden');
-    document.getElementById('authX').onclick = () => this.authEl.classList.add('hidden');
+    document.getElementById('authSkip').onclick = () => { this.authEl.classList.add('hidden'); this.maybeShowHelp(); };
+    document.getElementById('authX').onclick = () => { this.authEl.classList.add('hidden'); this.maybeShowHelp(); };
     document.getElementById('userline').onclick = () => this.openAccount();
     document.getElementById('accSave').onclick = () => this.doSave(true);
     document.getElementById('accLogout').onclick = () => {
@@ -160,9 +160,20 @@ F.UI = {
     if (F.Account.current()) {
       const save = F.Account.load();
       if (save && g.applySave(save)) this.banner(`欢迎回来，${F.Account.current()} · Lv.${save.level}`);
+      // 有存档的老玩家不用再弹一次帮助
+      try { localStorage.setItem('flora.helpSeen', '1'); } catch (e) {}
     } else {
       this.authEl.classList.remove('hidden');
     }
+  },
+
+  /* 第一次进游戏（本机没看过帮助）自动弹一次帮助面板，读完点「开始」即可 */
+  maybeShowHelp() {
+    try {
+      if (localStorage.getItem('flora.helpSeen')) return;
+      localStorage.setItem('flora.helpSeen', '1');
+    } catch (e) { return; }
+    this.el.help.classList.remove('hidden');
   },
 
   authMsg(t, ok) {
@@ -198,6 +209,7 @@ F.UI = {
     }
     this.setSaved(true);
     this._slotKey = '';
+    this.maybeShowHelp();
   },
 
   refreshUser() {
@@ -271,7 +283,16 @@ F.UI = {
       if (v.dmg) return `伤害 ${Math.round(v.dmg * 10) / 10}`;
       if (v.armor) return `护甲 ${Math.round(v.armor * 100)}%`;
       if (v.regen) return `回血 ${v.regen}/s`;
-      if (v.speed) return `速度 +${v.speed}`;
+      if (v.speed) return `速度 ${v.speed > 0 ? '+' : ''}${Math.round(v.speed * 100)}%`;
+      if (v.slow) return `减速 ${Math.round(v.slow * 100)}%`;
+      if (v.push) return `击退 ${v.push}`;
+      if (v.reflect) return `反伤 ${Math.round(v.reflect * 100)}%`;
+      if (v.dodge) return `闪避 ${Math.round(v.dodge * 100)}%`;
+      if (v.lifesteal) return `吸血 ${Math.round(v.lifesteal * 100)}%`;
+      if (v.absorb) return `护盾 ${v.absorb}`;
+      if (v.luck) return `幸运 +${v.luck}`;
+      if (v.block) return `格挡 1 次`;
+      if (v.vision) return `视野 +${Math.round(v.vision * 100)}%`;
       return '';
     };
     const rows = items.map(it => {
@@ -304,6 +325,13 @@ F.UI = {
     const g = this.g, p = g.player;
     if (!p) return;
     const e = this.el;
+
+    // 打开背包/帮助/账号面板（以及死亡倒计时）时暂停世界：单机游戏，
+    // 别让玩家低头换装那几秒被野怪打死（实测打开背包 2 秒就掉过 20 血）
+    g.modalPause = ['bag', 'help', 'auth'].some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
 
     // 自动存档：每 8 秒一次，死亡瞬间补存一次
     if (F.Account.current()) {
@@ -383,7 +411,9 @@ F.UI = {
     if (bb) {
       let boss = null;
       for (const m of g.mobs) {
-        if (m.boss && !m.dead && g.cam.visible(m.x, m.y, 260)) { boss = m; break; }
+        // 血条只在「打起来了 / 就在附近」时出现：远远看见就挂一条满血条没意义
+        if (m.boss && !m.dead && g.cam.visible(m.x, m.y, 260)
+            && (m.aggro || m.hp < m.maxHp || F.Util.dist(m.x, m.y, p.x, p.y) < 320)) { boss = m; break; }
       }
       if (boss) {
         bb.classList.add('show');

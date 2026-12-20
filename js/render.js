@@ -81,6 +81,28 @@ F.Render = {
     }
   },
 
+  /* 地图外的荒原边界：一排深色荆棘团，读作「走不过去」 */
+  voidWall(g) {
+    const { ctx, cam } = g;
+    if (!g.voidWall || !g.voidWall.length) return;
+    const z = cam.zoom;
+    for (const d of g.voidWall) {
+      const s = cam.worldToScreen(d.x, d.y);
+      if (s.x < -24 || s.y < -24 || s.x > g.W + 24 || s.y > g.H + 24) continue;
+      const r = 10.5 * d.s * z;
+      ctx.fillStyle = 'rgba(9,16,12,0.94)';
+      ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(150,205,160,0.13)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      // 两笔小刺，和区域内的装饰区分开
+      ctx.beginPath();
+      ctx.moveTo(s.x - r * 0.45, s.y - r * 0.3); ctx.lineTo(s.x - r * 1.25, s.y - r * 1.0);
+      ctx.moveTo(s.x + r * 0.35, s.y - r * 0.5); ctx.lineTo(s.x + r * 1.05, s.y - r * 1.25);
+      ctx.stroke();
+    }
+  },
+
   /* 地形装饰：按 140px 格子程序化生成，各区域有自己的植被与地貌。
      同一格子永远画出同一束草/同一块石子，滚动时不会闪。*/
   decor(g) {
@@ -819,6 +841,25 @@ F.Render = {
     ctx.lineTo(-6 * sc, -5 * sc);
     ctx.closePath();
     ctx.fill();
+  },
+
+  /* 触屏摇杆：按住左半屏时的底座 + 摇杆头（只有触摸时才有） */
+  joystick(g) {
+    const j = g.input.joystick;
+    if (!j || !j.active) return;
+    const { ctx } = g;
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath(); ctx.arc(j.ox, j.oy, 52, 0, 6.2832); ctx.fill();
+    ctx.globalAlpha = 0.45;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(j.ox, j.oy, 52, 0, 6.2832); ctx.stroke();
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#5ee7ff';
+    ctx.beginPath(); ctx.arc(j.ox + j.dx, j.oy + j.dy, 21, 0, 6.2832); ctx.fill();
+    ctx.restore();
   },
 
   vignette(g) {

@@ -29,6 +29,7 @@
     // 渲染
     F.Render.clear(g);
     F.Render.world(g);
+    F.Render.voidWall(g);
     F.Render.decor(g);
     F.Render.hazards(g);
     F.Render.pickups(g);
@@ -39,6 +40,7 @@
     F.Render.nightOverlay(g);
     F.Render.sandOverlay(g);
     F.Render.vignette(g);
+    F.Render.joystick(g);
     g.floats.draw(g.ctx, g.cam);
 
     F.UI.update(dt);

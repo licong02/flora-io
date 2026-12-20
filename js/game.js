@@ -20,6 +20,8 @@ F.Game = class {
     this.paused = false;
     this.spawnTimer = 0;
     this.buildDecor();
+    this.buildVoidWall();
+    this.modalPause = false;   // 打开背包/帮助/账号面板时暂停世界
     this.kills = 0;
     this.nightT = 0;
     this.isNight = false;
@@ -117,6 +119,24 @@ F.Game = class {
     }
   }
 
+  /* 地图边界：区域并集之外是荒原，沿交界生成一圈荆棘墙（只生成一次） */
+  buildVoidWall() {
+    this.voidWall = [];
+    const seen = new Set();
+    const tryAdd = (x, y) => {
+      if (F.regionAt(x, y)) return;                     // 邻接区里，不是边界
+      if (!(F.regionAt(x - 12, y) || F.regionAt(x + 12, y) || F.regionAt(x, y - 12) || F.regionAt(x, y + 12))) return;
+      const k = Math.round(x / 20) + ',' + Math.round(y / 20);
+      if (seen.has(k)) return;
+      seen.add(k);
+      this.voidWall.push({ x, y, s: 0.72 + F.Util.hash2(Math.round(x / 20) + 3, Math.round(y / 20) + 7) * 0.6 });
+    };
+    for (const r of F.REGIONS) {
+      for (let x = r.x; x <= r.x + r.w; x += 20) { tryAdd(x, r.y - 10); tryAdd(x, r.y + r.h + 10); }
+      for (let y = r.y; y <= r.y + r.h; y += 20) { tryAdd(r.x - 10, y); tryAdd(r.x + r.w + 10, y); }
+    }
+  }
+
   resize() {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     this.W = innerWidth; this.H = innerHeight;
@@ -171,7 +191,7 @@ F.Game = class {
 
   /* ---------- 主循环 ---------- */
   update(dt) {
-    if (this.paused || !this.player) return;
+    if (this.paused || this.modalPause || !this.player) return;
     this.t += dt;
 
     const p = this.player;
@@ -295,8 +315,19 @@ F.Game = class {
     if (vx || vy) {
       // 蛛网 / 沙暴：减速 45%（slowT 由 hazard 每帧点亮）
       const sp = p.s.speed * (p.slowT > 0 ? 0.55 : 1);
-      p.x += vx * sp * dt;
-      p.y += vy * sp * dt;
+      const nx = p.x + vx * sp * dt, ny = p.y + vy * sp * dt;
+      if (F.regionAt(nx, ny)) {
+        p.x = nx; p.y = ny;
+      } else {
+        // 世界边界：只能走在区域并集里（地图外是未开垦的迷雾荒原）。
+        // 贴边时按轴分开尝试，可以顺着边界滑着走，不会粘住。
+        if (F.regionAt(nx, p.y)) p.x = nx;
+        if (F.regionAt(p.x, ny)) p.y = ny;
+        if (this.t - (this._edgeHintT || -99) > 4) {
+          this._edgeHintT = this.t;
+          this.banner('前面是未开垦的迷雾荒原，先探索地图里的区域吧');
+        }
+      }
       p.facing = Math.atan2(vy, vx);
     }
     p.region = F.regionAt(p.x, p.y);
@@ -720,6 +751,7 @@ F.Game = class {
           if (!silent) this.banner('合成失败 · 损失 2 片');
           this._lastOk = false;
         }
+        if (!silent) p.fillSlots();
         return true;
       }
     }
@@ -737,6 +769,8 @@ F.Game = class {
       this.banner('没有可合成的花瓣（要 5 片同档）');
       return { ok: 0, fail: 0 };
     }
+    // 批量合成会用掉上阵的花瓣、结果又被保底规则挡回背包，结束后把空槽补满
+    this.player.fillSlots();
     if (F.SFX) F.SFX.levelup();
     this.banner(`一键合成：成功 ${ok} 次${fail ? '，失败 ' + fail + ' 次' : ''}`);
     return { ok, fail };
