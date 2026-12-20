@@ -356,6 +356,8 @@ F.UI = {
     }
 
     e.lvl.textContent = p.level;
+    const expPctAll = Math.min(1, p.exp / p.expNeeded);
+    e.lvl.style.setProperty('--exp', Math.round(expPctAll * 100));
     const hpPct = Math.max(0, p.hp / p.maxHp);
     e.hpfill.style.transform = `scaleX(${hpPct})`;
     e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
@@ -383,8 +385,9 @@ F.UI = {
         if (it) {
           const col = F.RARITY[it.rarity].c;
           const legend = F.rIdx(it.rarity) >= 4 ? ' legend' : '';
+          const def = F.petal(it.pid);
           html += `<div class="slot${legend}" title="${this.petalTitle(it)}">
-              <span class="dot" style="background:${col};box-shadow:0 0 8px ${col}"></span>
+              <span class="dot ty-${def.t}" style="background:${col};--c:${col};box-shadow:0 0 8px ${col}"></span>
               <i class="dur"></i></div>`;
         } else {
           html += `<div class="slot empty"></div>`;
@@ -458,6 +461,8 @@ F.UI = {
     const W = 4000, Hh = 3200, ox = -1500, oy = -1500;
     ctx.clearRect(0, 0, S, S);
     const sc = S / Math.max(W, Hh);
+    ctx.fillStyle = 'rgba(7,11,10,0.9)';
+    ctx.fillRect(0, 0, S, S);
 
     for (const r of F.REGIONS) {
       ctx.fillStyle = r.safe ? 'rgba(90,200,120,.35)'
@@ -467,15 +472,25 @@ F.UI = {
         : r.id === 'forest' ? 'rgba(60,120,90,.28)'
         : 'rgba(90,150,80,.28)';
       ctx.fillRect((r.x - ox) * sc, (r.y - oy) * sc, r.w * sc, r.h * sc);
+      ctx.strokeStyle = 'rgba(255,255,255,.10)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect((r.x - ox) * sc, (r.y - oy) * sc, r.w * sc, r.h * sc);
     }
-    // Boss
+    // 当前视野框
+    const hw = g.W / 2 / g.cam.zoom, hh2 = g.H / 2 / g.cam.zoom;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect((g.cam.x - hw - ox) * sc, (g.cam.y - hh2 - oy) * sc, hw * 2 * sc, hh2 * 2 * sc);
+
+    // Boss（呼吸圈）
+    const pulse = 0.5 + 0.5 * Math.sin(g.t * 3.2);
     for (const m of g.mobs) {
       if (!m.boss) continue;
       const bx = (m.x - ox) * sc, by = (m.y - oy) * sc;
       ctx.fillStyle = '#FF2B75';
-      ctx.beginPath(); ctx.arc(bx, by, 4, 0, 6.28); ctx.fill();
-      ctx.strokeStyle = 'rgba(255,43,117,.55)';
-      ctx.beginPath(); ctx.arc(bx, by, 7, 0, 6.28); ctx.stroke();
+      ctx.beginPath(); ctx.arc(bx, by, 3.6, 0, 6.28); ctx.fill();
+      ctx.strokeStyle = `rgba(255,43,117,${(0.25 + 0.4 * pulse).toFixed(3)})`;
+      ctx.beginPath(); ctx.arc(bx, by, 6.5 + pulse * 2, 0, 6.28); ctx.stroke();
     }
     // 生物点
     for (const m of g.mobs) {
@@ -483,14 +498,17 @@ F.UI = {
       ctx.fillStyle = 'rgba(255,120,140,.5)';
       ctx.fillRect((m.x - ox) * sc - 1, (m.y - oy) * sc - 1, 2, 2);
     }
-    // 玩家
+    // 玩家 + 扩散圈
+    const px = (p.x - ox) * sc, py = (p.y - oy) * sc;
     ctx.fillStyle = '#5ee7ff';
     ctx.beginPath();
-    ctx.arc((p.x - ox) * sc, (p.y - oy) * sc, 3.2, 0, 6.28);
+    ctx.arc(px, py, 3.2, 0, 6.28);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(94,231,255,.5)';
+    const ph = (g.t % 1.6) / 1.6;
+    ctx.strokeStyle = `rgba(94,231,255,${(0.75 * (1 - ph)).toFixed(3)})`;
+    ctx.lineWidth = 1.4;
     ctx.beginPath();
-    ctx.arc((p.x - ox) * sc, (p.y - oy) * sc, 6.5, 0, 6.28);
+    ctx.arc(px, py, 3.2 + ph * 9, 0, 6.28);
     ctx.stroke();
   }
 };

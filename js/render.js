@@ -37,6 +37,16 @@ F.MOB_LOOK = {
   worldbloom:{ c:'#ffffff', c2:'#9d6bff', s:'boss' }
 };
 
+/* 各区域地面斑块的两组色调（亮斑 / 暗斑），只加氛围不加对比度 */
+const GROUND_TINT = {
+  meadow:  ['rgba(150,220,130,0.032)', 'rgba(4,20,10,0.065)'],
+  forest:  ['rgba(70,140,90,0.030)',   'rgba(0,8,6,0.090)'],
+  wetland: ['rgba(110,200,230,0.030)', 'rgba(0,10,18,0.065)'],
+  desert:  ['rgba(235,205,140,0.030)', 'rgba(0,0,0,0.055)'],
+  core:    ['rgba(190,120,255,0.030)', 'rgba(6,0,14,0.080)'],
+  village: ['rgba(255,255,255,0.020)', 'rgba(0,0,0,0.040)']
+};
+
 F.Render = {
   clear(g) {
     const { ctx, W, H } = g;
@@ -49,7 +59,9 @@ F.Render = {
 
   world(g) {
     const { ctx, cam } = g;
-    for (const r of F.REGIONS) {
+    // 安全区（村庄）画在草原之后：它在草原矩形内部，先画会被草原底色盖掉
+    const order = F.REGIONS.slice().sort((a, b) => (a.safe ? 1 : 0) - (b.safe ? 1 : 0));
+    for (const r of order) {
       const tl = cam.worldToScreen(r.x, r.y);
       const br = cam.worldToScreen(r.x + r.w, r.y + r.h);
       // 区域底色
@@ -57,6 +69,9 @@ F.Render = {
       ctx.globalAlpha = 0.68;
       ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
       ctx.globalAlpha = 1;
+
+      // 地面斑块 + 内边缘压暗：平铺色块看起来像原型，软斑块给一点地面质感
+      this._patches(g, r, tl, br);
 
       // 网格
       ctx.strokeStyle = 'rgba(255,255,255,0.022)';
@@ -72,13 +87,79 @@ F.Render = {
       ctx.lineWidth = 1.5;
       ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
 
-      // 区域名
-      ctx.fillStyle = 'rgba(255,255,255,0.24)';
+      // 区域名（带胶囊底，压在任何底色上都看得清）
       ctx.font = '700 12px -apple-system,"PingFang SC",sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(r.n, (tl.x + br.x) / 2, tl.y + 26);
+      const cx = (tl.x + br.x) / 2, ly = tl.y + 14;
+      const tw = ctx.measureText(r.n).width;
+      ctx.fillStyle = 'rgba(6,10,14,0.42)';
+      ctx.beginPath(); ctx.roundRect(cx - tw / 2 - 10, ly, tw + 20, 21, 10.5); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.46)';
+      ctx.fillText(r.n, cx, ly + 15);
       ctx.textAlign = 'left';
+      if (r.safe) this._plaza(g, r);
     }
+  },
+
+  /* 区域地面：190px 格子的软色斑（哈希决定位置/大小/明暗，滚动不闪） */
+  _patches(g, r, tl, br) {
+    const { ctx, cam } = g;
+    const z = cam.zoom, S = 190, H2 = F.Util.hash2;
+    const tints = GROUND_TINT[r.id] || GROUND_TINT.meadow;
+    const vx0 = cam.x - cam.w / 2 / z, vx1 = cam.x + cam.w / 2 / z;
+    const vy0 = cam.y - cam.h / 2 / z, vy1 = cam.y + cam.h / 2 / z;
+    const x0 = Math.max(Math.floor(r.x / S), Math.floor(vx0 / S) - 1);
+    const x1 = Math.min(Math.floor((r.x + r.w) / S), Math.ceil(vx1 / S) + 1);
+    const y0 = Math.max(Math.floor(r.y / S), Math.floor(vy0 / S) - 1);
+    const y1 = Math.min(Math.floor((r.y + r.h) / S), Math.ceil(vy1 / S) + 1);
+    if (x1 < x0 || y1 < y0) return;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(tl.x, tl.y, br.x - tl.x, br.y - tl.y); ctx.clip();
+    for (let tx = x0; tx <= x1; tx++) {
+      for (let ty = y0; ty <= y1; ty++) {
+        if (H2(tx + 41, ty + 17) < 0.18) continue;
+        const px = tx * S + H2(tx + 11, ty + 7) * S;
+        const py = ty * S + H2(tx + 3, ty + 17) * S;
+        if (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h) continue;
+        const s = cam.worldToScreen(px, py);
+        const rad = (42 + H2(tx + 5, ty + 9) * 74) * z;
+        ctx.fillStyle = H2(tx + 1, ty + 2) < 0.55 ? tints[0] : tints[1];
+        ctx.beginPath();
+        ctx.ellipse(s.x, s.y, rad, rad * (0.55 + H2(tx + 7, ty + 3) * 0.35), H2(tx + 9, ty + 1) * 3, 0, 6.2832);
+        ctx.fill();
+      }
+    }
+    // 内边缘压暗：四边往里收一点阴影，区域有「厚」感
+    ctx.strokeStyle = 'rgba(0,0,0,0.10)'; ctx.lineWidth = 12;
+    ctx.strokeRect(tl.x + 4, tl.y + 4, br.x - tl.x - 8, br.y - tl.y - 8);
+    ctx.strokeStyle = 'rgba(0,0,0,0.07)'; ctx.lineWidth = 14;
+    ctx.strokeRect(tl.x + 13, tl.y + 13, br.x - tl.x - 26, br.y - tl.y - 26);
+    ctx.restore();
+  },
+
+  /* 村庄中心的小广场：石圈 + 四角灯火，给安全区一个视觉焦点 */
+  _plaza(g, r) {
+    const { ctx, cam } = g;
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2, z = cam.zoom;
+    const c = cam.worldToScreen(cx, cy);
+    ctx.save();
+    ctx.fillStyle = 'rgba(200,220,200,0.045)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 82 * z, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,230,200,0.16)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 82 * z, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([7 * z, 9 * z]);
+    ctx.strokeStyle = 'rgba(190,230,200,0.12)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 58 * z, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([]);
+    // 四盏灯
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI / 4 + i * Math.PI / 2;
+      const lx = c.x + Math.cos(a) * 72 * z, ly = c.y + Math.sin(a) * 72 * z;
+      F.Draw.glow(ctx, lx, ly, 16 * z, '#ffe9a8', 0.35);
+      ctx.fillStyle = '#ffe9a8';
+      ctx.beginPath(); ctx.arc(lx, ly, 2.6 * z, 0, 6.2832); ctx.fill();
+    }
+    ctx.restore();
   },
 
   /* 地图外的荒原边界：一排深色荆棘团，读作「走不过去」 */
@@ -297,37 +378,40 @@ F.Render = {
 
   hazards(g) {
     const { ctx, cam } = g;
+    const z = cam.zoom;    // 命中判定用的是世界坐标半径，绘制也要乘 zoom
     for (const h of g.hazards) {
       if (h.global) continue;
       const s = cam.worldToScreen(h.x, h.y);
       if (h.type === 'web') {
+        const r = h.r * z;
         ctx.strokeStyle = 'rgba(220,220,255,0.35)';
         ctx.lineWidth = 1;
         for (let i = 0; i < 8; i++) {
           const a = i / 8 * 6.28;
           ctx.beginPath();
           ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x + Math.cos(a) * h.r, s.y + Math.sin(a) * h.r);
+          ctx.lineTo(s.x + Math.cos(a) * r, s.y + Math.sin(a) * r);
           ctx.stroke();
         }
-        ctx.beginPath(); ctx.arc(s.x, s.y, h.r, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 6.28); ctx.stroke();
       } else if (h.type === 'trap') {
         ctx.fillStyle = 'rgba(200,160,90,0.18)';
-        ctx.beginPath(); ctx.arc(s.x, s.y, h.r, 0, 6.28); ctx.fill();
+        ctx.beginPath(); ctx.arc(s.x, s.y, h.r * z, 0, 6.28); ctx.fill();
         ctx.strokeStyle = 'rgba(200,160,90,0.5)';
         ctx.stroke();
       } else if (h.type === 'spore' || h.type === 'rain') {
         const k = Math.min(1, h.t / (h.delay || 1));
+        const r = h.r * z;
         ctx.strokeStyle = h.type === 'rain' ? 'rgba(255,107,168,0.7)' : 'rgba(99,230,168,0.7)';
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(s.x, s.y, h.r * k, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, s.y, r * k, 0, 6.28); ctx.stroke();
         ctx.fillStyle = h.type === 'rain' ? 'rgba(255,107,168,0.16)' : 'rgba(99,230,168,0.16)';
         ctx.fill();
       } else if (h.type === 'wave') {
         const k = h.t / h.life;
         ctx.strokeStyle = `rgba(94,231,255,${0.8 * (1 - k)})`;
         ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(s.x, s.y, h.r * k, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, s.y, h.r * k * z, 0, 6.28); ctx.stroke();
       }
     }
   },
@@ -726,7 +810,7 @@ F.Render = {
       ctx.strokeStyle = s.color;
       ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(0, 0, 90, -s.arc * Math.PI / 180 / 2, s.arc * Math.PI / 180 / 2);
+      ctx.arc(0, 0, 90 * cam.zoom, -s.arc * Math.PI / 180 / 2, s.arc * Math.PI / 180 / 2);
       ctx.stroke();
       ctx.restore();
       ctx.globalAlpha = 1;

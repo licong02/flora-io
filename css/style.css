@@ -9,9 +9,15 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
   justify-content:space-between;align-items:flex-start;pointer-events:none;z-index:5}
 .vitals{display:flex;gap:10px;align-items:center}
 .lvl{width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;
-  font-size:17px;font-weight:800;color:#0d1117;
+  font-size:17px;font-weight:800;color:#0d1117;position:relative;
   background:linear-gradient(135deg,#ffe14d,#ffb340);
   box-shadow:0 4px 16px rgba(255,193,64,.35);font-variant-numeric:tabular-nums}
+/* 等级徽章外圈的升级进度环（--exp = 0..100，由 ui.js 每帧更新） */
+.lvl::after{content:'';position:absolute;inset:-4px;border-radius:16px;padding:2.5px;pointer-events:none;
+  background:conic-gradient(#5ee7ff calc(var(--exp,0) * 3.6deg), rgba(255,255,255,.16) 0);
+  -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite:xor; mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite:exclude}
 .bars{display:flex;flex-direction:column;gap:5px;width:min(46vw,240px)}
 .bar{position:relative;height:13px;border-radius:7px;background:rgba(255,255,255,.1);overflow:hidden}
 .bar i{position:absolute;inset:0;width:100%;transform-origin:left;transition:transform .12s}
@@ -189,3 +195,10 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 /* 「合成」按钮：凑够 5 片同档时发光提示 */
 #btns button.ready{border-color:rgba(255,209,102,.65);color:#ffe9a8;
   box-shadow:0 0 0 1px rgba(255,209,102,.28),0 0 16px rgba(255,209,102,.22)}
+
+/* 花瓣槽：按类型区分小图标形状（与世界里的花瓣形状对应） */
+.slot .dot.ty-attack,.slot .dot.ty-defense,.slot .dot.ty-special{
+  border-radius:0;transform:none;box-shadow:none !important;filter:drop-shadow(0 0 5px var(--c))}
+.slot .dot.ty-attack{width:14px;height:15px;clip-path:polygon(6% 0,100% 50%,6% 100%,26% 50%)}
+.slot .dot.ty-defense{width:14px;height:14px;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%)}
+.slot .dot.ty-special{width:15px;height:15px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%)}
