@@ -333,6 +333,20 @@ F.UI = {
       return el && !el.classList.contains('hidden');
     });
 
+    // 「合成」按钮提示：凑够 5 片同档就发光（每 0.25s 算一次，别每帧遍历背包）
+    this._readyT = (this._readyT || 0) + dt;
+    if (this._readyT >= 0.25) {
+      this._readyT = 0;
+      const cnt = {};
+      for (const it of p.petals) if (F.rIdx(it.rarity) < 10) cnt[it.rarity] = (cnt[it.rarity] || 0) + 1;
+      for (const it of p.inventory) if (F.rIdx(it.rarity) < 10) cnt[it.rarity] = (cnt[it.rarity] || 0) + 1;
+      let can = false;
+      for (const k in cnt) if (cnt[k] >= 5) { can = true; break; }
+      if (!this._bC) { this._bC = document.getElementById('btnCombine'); this._bCA = document.getElementById('btnCombineAll'); }
+      if (this._bC) this._bC.classList.toggle('ready', can);
+      if (this._bCA) this._bCA.classList.toggle('ready', can);
+    }
+
     // 自动存档：每 8 秒一次，死亡瞬间补存一次
     if (F.Account.current()) {
       this._saveT = (this._saveT || 0) + dt;

@@ -185,3 +185,7 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
   #petals{bottom:14px;justify-content:flex-start;padding-left:12px}
   .slot{width:36px;height:36px;border-radius:10px}
 }
+
+/* 「合成」按钮：凑够 5 片同档时发光提示 */
+#btns button.ready{border-color:rgba(255,209,102,.65);color:#ffe9a8;
+  box-shadow:0 0 0 1px rgba(255,209,102,.28),0 0 16px rgba(255,209,102,.22)}

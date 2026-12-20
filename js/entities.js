@@ -69,6 +69,9 @@ F.Player = class {
       if (v.allstat && m === 'armor') hpBonus += v.allstat;
     }
     s.armor = Math.min(0.9, s.armor);
+    // 免死（深潭之泪）：原来只在 takeDamage 里读 this.laststand，却没人给它赋值 → 永远不触发
+    this.laststand = this.petals.some(p => F.petal(p.pid).m === 'laststand');
+    if (!this.laststand) this.laststandUsed = false;
     s.crit = (s.luck / 100) * F.C.CRIT_PER_LUCK * 100 / 100 * 5 / 100 * 100; // luck/100*5%
     s.crit = Math.min(0.75, (s.luck / 100) * 5);
     const newMax = Math.floor(C.baseHP + (this.level - 1) * C.hpPerLevel) * hpBonus;
@@ -80,6 +83,7 @@ F.Player = class {
 
   gainExp(n) {
     if (this.level >= F.C.PLAYER.maxLevel) return;
+    const levelBefore = this.level, slotsBefore = this.slots;
     this.exp += n;
     while (this.exp >= this.expNeeded && this.level < F.C.PLAYER.maxLevel) {
       this.exp -= this.expNeeded;
@@ -91,6 +95,11 @@ F.Player = class {
         F.game.particles.spawn(this.x, this.y, { n: 18, color: '#ffe14d', spMax: 200 });
         if (F.SFX) F.SFX.levelup();
       }
+    }
+    if (this.level !== levelBefore && F.game) {
+      if (this.slots > slotsBefore) this.fillSlots();   // 新槽位直接从背包补上最好的一片
+      const slotTxt = this.slots > slotsBefore ? ` · 花瓣槽 +${this.slots - slotsBefore}（${this.slots}）` : '';
+      F.game.banner(`升级！Lv.${this.level}${slotTxt}`);
     }
   }
 

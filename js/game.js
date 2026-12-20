@@ -255,6 +255,7 @@ F.Game = class {
       this.isNight = !this.isNight;
       this.banner(this.isNight ? '夜幕降临 · 沙蝎伤害翻倍 · 飞蛾出没' : '黎明 · 沙蝎归巢');
       if (F.SFX) F.SFX.boss();
+      if (this.isNight) this.spawnNightMoths(p);
     }
     // Boss 重生
     if (this.bossRespawnAt) {
@@ -275,6 +276,22 @@ F.Game = class {
 
     this.cam.follow(p.x, p.y, dt);
     if (this.eventT > 0) this.eventT -= dt;
+  }
+
+  /* 夜幕降临：给有飞蛾的区域各补 2 只（区域常驻怪满了，不补就永远等不到「飞蛾出没」） */
+  spawnNightMoths(p) {
+    for (const r of F.REGIONS) {
+      if (!r.mobs || !r.mobs.includes('moth')) continue;
+      for (let k = 0; k < 2; k++) {
+        for (let tries = 0; tries < 24; tries++) {
+          const x = r.x + Math.random() * r.w, y = r.y + Math.random() * r.h;
+          if (F.regionAt(x, y) !== r) continue;
+          if (Math.hypot(x - p.x, y - p.y) < 500) continue;
+          this.spawnMob('moth', x, y);
+          break;
+        }
+      }
+    }
   }
 
   topUpMobs() {
@@ -710,6 +727,7 @@ F.Game = class {
     const p = this.player;
     p.dead = false;
     p.hp = p.maxHp * F.C.PLAYER.respawnHP;
+    p.laststandUsed = false;   // 每条命有一次免死
     p.x = -40; p.y = 1130;
     p.invuln = 3; p.lastHurt = this.t - 10;
     if (!p.petals.length) { p.equip(F.makePetal('p01', 'common')); p.recompute(); }

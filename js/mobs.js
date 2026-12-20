@@ -11,6 +11,7 @@ F.Mob = class {
     this.name = def.n;
     this.x = x; this.y = y;
     this.spawnX = x; this.spawnY = y;
+    this.homeReg = (F.regionAt(x, y) || {}).id || null;
     this.maxHp = def.hp; this.hp = def.hp;
     this.dmg = def.dmg;
     this.spd = def.spd;
@@ -48,6 +49,7 @@ F.Mob = class {
     this.hp -= d;
     this.hitFlash = 0.14;
     this.lastHurt = F.game.t;
+    if (this.boss && !this.aggro && F.game) F.game.banner(this.name + ' 被激怒了！');
     this.aggro = true;
     if (this.hp <= 0) { this.dead = true; F.game.killMob(this, src); }
     return d;
@@ -85,6 +87,11 @@ F.Mob = class {
     const leash = this.boss ? 700 : 380;
     if (homeD > leash) this.returning = true;
     else if (homeD < leash * 0.72) this.returning = false;
+    // 区域牵制：出了自家区域就回家（普通怪不过界，草原不会混进核心的幻彩蝶）
+    if (!this.boss && this.homeReg) {
+      const rNow = F.regionAt(this.x, this.y);
+      if (!rNow || rNow.id !== this.homeReg) this.returning = true;
+    }
     if (this.returning && this.state !== 'dive' && this.state !== 'erupt') {
       const a = Math.atan2(this.spawnY - this.y, this.spawnX - this.x);
       this.x += Math.cos(a) * this.spd * 1.6 * dt;

@@ -85,7 +85,7 @@ F.PETALS = [
 
   { id:'p35', n:'四叶草', t:'special', m:'luck',    r:['rare','omega'],        v:{luck:50}, cd:0, d:'常驻幸运', src:'wild_spawn' },
   { id:'p36', n:'花瓣核', t:'special', m:'material', r:['common','epic'],      v:{}, cd:0, d:'合成材料', src:'any_low' },
-  { id:'p37', n:'幻彩翼', t:'special', m:'speed_phase', r:['legendary','hyper'], v:{speed:0.20, dodge:20}, cd:20, d:'相位闪避', src:'prisma' },
+  { id:'p37', n:'幻彩翼', t:'special', m:'speed_phase', r:['legendary','hyper'], v:{speed:0.20, dodge:0.20}, cd:20, d:'相位闪避', src:'prisma' },
   { id:'p38', n:'深潭之泪', t:'special', m:'laststand', r:['mythic','super'],  v:{invuln:2}, cd:0, d:'免死一次', src:'giantfrog' },
   { id:'p39', n:'沙漠之心', t:'special', m:'hp_aura', r:['super','hyper'],     v:{maxHp:0.30}, cd:0, d:'沙暴反击', src:'sandworm' },
   { id:'p40', n:'创世花瓣', t:'special', m:'allstat', r:['unique','unique'],   v:{allstat:0.30}, cd:0, d:'唯一装备', src:'worldbloom_first' }
