@@ -212,3 +212,19 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 /* 残血：血条呼吸闪烁 */
 .bar.hp.low i{animation:lowhp .62s ease-in-out infinite}
 @keyframes lowhp{0%,100%{filter:brightness(1)}50%{filter:brightness(1.55) saturate(1.25)}}
+
+/* 怪物图鉴（Mob Gallery） */
+#codex{width:min(94vw,560px)}
+#codexgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 12px}
+.cximg{display:flex;flex-direction:column;align-items:center;gap:1px;padding:8px 4px 7px;
+  border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08)}
+.cximg canvas{width:48px;height:48px;display:block}
+.cximg .nm{font-size:11.5px;font-weight:700;color:#dbe6f7}
+.cximg .ct{font-size:10.5px;font-weight:700;color:#7EEF6D}
+.cximg .rg{font-size:9.5px;color:#6b7a94}
+.cximg.unk{opacity:.55}
+.cximg.unk .nm{color:#7a8aa3}
+.cximg.unk .ct{color:#55627a}
+@media(max-width:520px){#codexgrid{grid-template-columns:repeat(3,1fr);gap:6px}}
+/* 背包：同名同档的 ×N 徽标 */
+.bagrow .dup{margin-left:6px;font-size:10.5px;font-weight:700;color:#9fb4d6}

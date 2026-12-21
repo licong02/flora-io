@@ -416,6 +416,25 @@ F.Render = {
     }
   },
 
+  /* 经验光球：florr 式的小绿光点，飞向玩家的路上带一串拖尾 */
+  orbs(g) {
+    const { ctx, cam } = g;
+    const t = g.t;
+    for (const o of g.orbs) {
+      if (!cam.visible(o.x, o.y, 40)) continue;
+      const s = cam.worldToScreen(o.x, o.y);
+      const r = o.big ? 5.5 : 4;
+      const pulse = 0.8 + 0.2 * Math.sin(t * 9 + o.x * 0.05);
+      F.Draw.glow(ctx, s.x, s.y, r * 4.2, '#9dff6b', 0.32);
+      ctx.fillStyle = 'rgba(157,255,107,0.35)';
+      ctx.beginPath(); ctx.arc(s.x - o.vx * 0.035, s.y - o.vy * 0.035, r * 0.9, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#9dff6b';
+      ctx.beginPath(); ctx.arc(s.x, s.y, r * pulse, 0, 6.28); ctx.fill();
+      ctx.fillStyle = '#efffd6';
+      ctx.beginPath(); ctx.arc(s.x - r * 0.25, s.y - r * 0.25, r * 0.42, 0, 6.28); ctx.fill();
+    }
+  },
+
   pickups(g) {
     const { ctx, cam } = g;
     for (const pk of g.pickups) {
@@ -475,21 +494,28 @@ F.Render = {
       this.shape(ctx, look.s, R, m, look);
       ctx.restore();
 
-      // 血条
-      if (m.hp < m.maxHp) {
-        const w = Math.max(20, R * 2.2);
-        const hp = Math.max(0, m.hp / m.maxHp);
-        ctx.fillStyle = 'rgba(0,0,0,0.5)';
-        ctx.fillRect(s.x - w / 2, s.y - R - 12, w, 4);
-        ctx.fillStyle = m.boss ? '#ff5f7e' : hp > 0.5 ? '#63e6a8' : hp > 0.25 ? '#ffd166' : '#ff5f7e';
-        ctx.fillRect(s.x - w / 2, s.y - R - 12, w * hp, 4);
-      }
-      if (m.boss) {
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.font = '700 11px -apple-system,"PingFang SC",sans-serif';
+      // 名牌 + 血条（florr.io 式：名字在上、细血条紧随其下，谁都能一眼看清）
+      {
+        const frac = Math.max(0, m.hp / m.maxHp);
+        const hurt = frac < 1 || m.boss;
+        ctx.save();
+        ctx.font = `700 ${m.boss ? 12 : 10.5}px -apple-system,"PingFang SC",sans-serif`;
         ctx.textAlign = 'center';
-        ctx.fillText(m.name, s.x, s.y - R - 18);
-        ctx.textAlign = 'left';
+        ctx.lineJoin = 'round';
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = 'rgba(6,10,14,0.72)';
+        const nmY = s.y - R - (hurt ? 24 : 16);
+        ctx.strokeText(m.name, s.x, nmY);
+        ctx.fillStyle = m.boss ? '#ffd0da' : 'rgba(255,255,255,0.94)';
+        ctx.fillText(m.name, s.x, nmY);
+        if (hurt) {
+          const bw = Math.min(84, Math.max(26, ctx.measureText(m.name).width));
+          ctx.fillStyle = 'rgba(0,0,0,0.55)';
+          ctx.fillRect(s.x - bw / 2, nmY + 5, bw, 4);
+          ctx.fillStyle = m.boss ? '#ff5f7e' : frac > 0.5 ? '#7EEF6D' : frac > 0.25 ? '#FFE65D' : '#DE1F1F';
+          ctx.fillRect(s.x - bw / 2, nmY + 5, bw * frac, 4);
+        }
+        ctx.restore();
       }
       if (m.poisonT > 0) {
         ctx.fillStyle = 'rgba(157,255,107,0.85)';
@@ -923,6 +949,36 @@ F.Render = {
     // 花心
     ctx.fillStyle = 'rgba(120,80,0,0.35)';
     ctx.beginPath(); ctx.arc(s.x, s.y, R * 0.42, 0, 6.28); ctx.fill();
+
+    // 那张脸（florr 式的笑脸花）：眼睛看向花瓣瞄准的方向，偶尔眨一下，挨打时张嘴
+    {
+      const ang = p.angle || 0;
+      const lx = Math.cos(ang) * R * 0.14, ly = Math.sin(ang) * R * 0.10;
+      const eyeY = s.y - R * 0.12, eyeX = R * 0.34;
+      const ink = '#3a2500';
+      if ((g.t + 1.3) % 3.8 < 0.12) {          // 眨眼
+        ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1.5, R * 0.10); ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(s.x - eyeX - R * 0.13, eyeY); ctx.lineTo(s.x - eyeX + R * 0.13, eyeY);
+        ctx.moveTo(s.x + eyeX - R * 0.13, eyeY); ctx.lineTo(s.x + eyeX + R * 0.13, eyeY);
+        ctx.stroke();
+      } else {
+        for (const sg of [-1, 1]) {
+          const ex = s.x + sg * eyeX + lx, ey = eyeY + ly;
+          ctx.fillStyle = ink;
+          ctx.beginPath(); ctx.ellipse(ex, ey, R * 0.15, R * 0.21, 0, 0, 6.28); ctx.fill();
+          ctx.fillStyle = 'rgba(255,255,255,0.92)';
+          ctx.beginPath(); ctx.arc(ex - R * 0.05, ey - R * 0.08, R * 0.055, 0, 6.28); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = ink; ctx.fillStyle = ink;
+      ctx.lineWidth = Math.max(1.5, R * 0.10); ctx.lineCap = 'round';
+      if (p.hitFlash > 0) {                    // 挨打：吃惊的 O 型嘴
+        ctx.beginPath(); ctx.ellipse(s.x + lx * 0.5, s.y + R * 0.30, R * 0.15, R * 0.19, 0, 0, 6.28); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(s.x + lx * 0.5, s.y + R * 0.04, R * 0.44, Math.PI * 0.2, Math.PI * 0.8); ctx.stroke();
+      }
+    }
 
     // 护盾
     if (p.shieldHp > 0) {

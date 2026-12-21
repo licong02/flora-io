@@ -33,6 +33,7 @@
     F.Render.decor(g);
     F.Render.hazards(g);
     F.Render.pickups(g);
+    F.Render.orbs(g);
     F.Render.mobs(g);
     F.Render.projectiles(g);
     F.Render.rings(g);

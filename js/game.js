@@ -18,6 +18,8 @@ F.Game = class {
     this.hazards = [];     // 网/沙坑/水波
     this.slashes = [];     // 视觉
     this.rings = [];       // 环形冲击波（升级 / Boss 激怒 / 击杀）
+    this.orbs = [];        // 经验光球（florr 式：击杀后掉出来、飞到你身上）
+    this.codex = {};       // 怪物图鉴：id → 累计击杀数
     this.paused = false;
     this.spawnTimer = 0;
     this.buildDecor();
@@ -48,6 +50,7 @@ F.Game = class {
       y: Math.round(p.y),
       kills: this.kills,
       playtime: Math.round(this.t),
+      codex: this.codex,
       petals: p.petals.map(o => ({ pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) })),
       inventory: p.inventory.map(o => ({ pid: o.pid, rarity: o.rarity }))
     };
@@ -82,6 +85,7 @@ F.Game = class {
     if (!homeReg || !homeReg.safe) { p.x = -40; p.y = 1130; }
     p.invuln = 5;
     this.kills = s.kills || 0;
+    this.codex = s.codex || {};
     this.cam.x = p.x;
     this.cam.y = p.y;
     this.cam.follow(p.x, p.y, 1);
@@ -90,7 +94,8 @@ F.Game = class {
 
   reset() {
     this.t = 0; this.mobs = []; this.projectiles = []; this.pickups = [];
-    this.hazards = []; this.slashes = []; this.kills = 0;
+    this.hazards = []; this.slashes = []; this.rings = []; this.orbs = []; this.kills = 0;
+    this.codex = {};
     this.player = new F.Player(-40, 1130);
     this.cam.x = this.player.x; this.cam.y = this.player.y;
     // 起始花瓣
@@ -251,6 +256,7 @@ F.Game = class {
     for (const r of this.rings) r.t += dt;
     if (this.rings.length) this.rings = this.rings.filter(r => r.t < r.life);
     this.updatePickups(dt);
+    this.updateOrbs(dt);
     this.particles.update(dt);
     this.floats.update(dt);
 
@@ -675,6 +681,48 @@ F.Game = class {
   }
 
   /* ---------- 掉落 ---------- */
+  /* 击杀掉落经验光球：先四散 0.22 秒，然后加速追向玩家 */
+  spawnExpOrbs(x, y, total, big) {
+    if (total <= 0) return;
+    const n = big ? Math.min(10, Math.max(6, Math.round(total / 60)))
+      : Math.min(4, Math.max(1, Math.round(total / 10)));
+    const each = total / n;
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * 6.283, sp = F.Util.rand(60, 150);
+      this.orbs.push({
+        x: x + F.Util.rand(-6, 6), y: y + F.Util.rand(-6, 6),
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        val: each, t: 0, big: !!big
+      });
+    }
+    if (this.orbs.length > 160) this.orbs.splice(0, this.orbs.length - 160);
+  }
+
+  updateOrbs(dt) {
+    const p = this.player;
+    for (let i = this.orbs.length - 1; i >= 0; i--) {
+      const o = this.orbs[i];
+      o.t += dt;
+      if (o.t > 0.22 && p && !p.dead) {
+        const dx = p.x - o.x, dy = p.y - o.y, d = Math.hypot(dx, dy) || 1;
+        const sp = 170 + Math.min(430, o.t * 520);
+        o.vx += (dx / d * sp - o.vx) * Math.min(1, dt * 9);
+        o.vy += (dy / d * sp - o.vy) * Math.min(1, dt * 9);
+        if (d < p.r + 10) {
+          p.gainExp(o.val);
+          this.particles.spawn(o.x, o.y, { n: 2, color: '#b6ff7a', spMax: 80 });
+          this.orbs.splice(i, 1);
+          continue;
+        }
+      } else {
+        const k = Math.pow(0.02, dt);
+        o.vx *= k; o.vy *= k;
+      }
+      o.x += o.vx * dt; o.y += o.vy * dt;
+      if (o.t > 14) this.orbs.splice(i, 1);   // 兜底：别让孤儿球永远留在场上
+    }
+  }
+
   updatePickups(dt) {
     const p = this.player;
     for (let i = this.pickups.length - 1; i >= 0; i--) {
@@ -697,7 +745,9 @@ F.Game = class {
   killMob(m, killer) {
     this.kills++;
     const p = this.player;
-    p.gainExp(Math.round(m.maxHp * 0.3));
+    this.codex[m.id] = (this.codex[m.id] || 0) + 1;
+    // 经验不再直接进账：掉一地小光球，飞到你身上才算（florr.io 的做法，击杀更有反馈）
+    this.spawnExpOrbs(m.x, m.y, Math.round(m.maxHp * 0.3), m.boss);
 
     const n = F.Util.randInt(F.C.DROP_COUNT[0], F.C.DROP_COUNT[1]) + (m.boss ? 3 : 0);
     for (let i = 0; i < n; i++) {

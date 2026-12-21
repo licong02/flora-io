@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=18">
+<link rel="stylesheet" href="css/style.css?v=19">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -34,6 +34,7 @@
   <button id="btnCombine" title="合一次：5 片同档花瓣 → 升一档">合成 <kbd>C</kbd></button>
   <button id="btnCombineAll" title="把所有能凑满 5 片同档的花瓣一次合完">一键合成 <kbd>X</kbd></button>
   <button id="btnBag" title="背包与图鉴">背包 <kbd>B</kbd></button>
+  <button id="btnCodex" title="怪物图鉴：打过哪些虫、各杀了多少">图鉴 <kbd>N</kbd></button>
   <button id="btnHelp" title="帮助">? </button>
 </div>
 
@@ -108,6 +109,14 @@
   <button class="close" onclick="document.getElementById('bag').classList.add('hidden')">关闭</button>
 </div>
 
+<!-- 怪物图鉴（灵感来自 florr.io 的 Mob Gallery） -->
+<div id="codex" class="panel hidden">
+  <h3>怪物图鉴 <small id="codexcount"></small></h3>
+  <div id="codexgrid"></div>
+  <p class="note">打倒过的生物会在这里留名，「×N」是累计击杀数；灰掉的还没见过。</p>
+  <button class="close" onclick="document.getElementById('codex').classList.add('hidden')">关闭</button>
+</div>
+
 <!-- 帮助 -->
 <div id="help" class="panel hidden">
   <h3>花游 · Flora.io</h3>
@@ -119,7 +128,8 @@
       归零则碎裂，短暂充能后满耐久复原（槽位下方的细条就是耐久）</li>
     <li><b>花瓣会格挡</b>：朝攻击方向的花瓣先替你挨打，代价是耐久骤降</li>
     <li>踩过掉落的花瓣即可拾取（5 秒内仅击杀者能捡）</li>
-    <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>N</b> 图鉴 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li>击杀会掉出<b>经验光球</b>（绿色小点），飞到身上才算进账</li>
     <li><b>一键合成</b>会把当前所有能凑满 5 片同档的花瓣连合到底，品质一路往上顶；
       失败只损失 2 片，另外 3 片退回</li>
     <li><b>换装</b>：按 <b>B</b> 打开背包，点「装备」即时上阵、点「卸下」收回；
@@ -135,15 +145,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=18"></script>
-<script src="js/account.js?v=18"></script>
-<script src="js/engine.js?v=18"></script>
-<script src="js/sfx.js?v=18"></script>
-<script src="js/entities.js?v=18"></script>
-<script src="js/mobs.js?v=18"></script>
-<script src="js/game.js?v=18"></script>
-<script src="js/render.js?v=18"></script>
-<script src="js/ui.js?v=18"></script>
-<script src="js/main.js?v=18"></script>
+<script src="js/data.js?v=19"></script>
+<script src="js/account.js?v=19"></script>
+<script src="js/engine.js?v=19"></script>
+<script src="js/sfx.js?v=19"></script>
+<script src="js/entities.js?v=19"></script>
+<script src="js/mobs.js?v=19"></script>
+<script src="js/game.js?v=19"></script>
+<script src="js/render.js?v=19"></script>
+<script src="js/ui.js?v=19"></script>
+<script src="js/main.js?v=19"></script>
 </body>
 </html>

@@ -20,6 +20,9 @@ F.UI = {
       bag: document.getElementById('bag'),
       baglist: document.getElementById('baglist'),
       bagcount: document.getElementById('bagcount'),
+      codex: document.getElementById('codex'),
+      codexgrid: document.getElementById('codexgrid'),
+      codexcount: document.getElementById('codexcount'),
       help: document.getElementById('help'),
       mini: document.getElementById('minimap')
     };
@@ -28,6 +31,7 @@ F.UI = {
     document.getElementById('btnCombine').onclick = () => g.combine();
     document.getElementById('btnCombineAll').onclick = () => g.combineAll();
     document.getElementById('btnBag').onclick = () => this.toggleBag();
+    document.getElementById('btnCodex').onclick = () => this.toggleCodex();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
     // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
     this.el.baglist.onclick = ev => {
@@ -57,10 +61,12 @@ F.UI = {
       if (k === 'c') g.combine();
       if (k === 'x') g.combineAll();
       if (k === 'b') this.toggleBag();
+      if (k === 'n') this.toggleCodex();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
       if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');
       if (k === 'escape') {
         this.el.bag.classList.add('hidden');
+        this.el.codex.classList.add('hidden');
         this.el.help.classList.add('hidden');
         document.getElementById('auth').classList.add('hidden');
       }
@@ -295,15 +301,22 @@ F.UI = {
       if (v.vision) return `视野 +${Math.round(v.vision * 100)}%`;
       return '';
     };
+    // 同名同档的重复片：在名字后面标个 ×N（florr 背包也是这么叠的）
+    const dup = {};
+    items.forEach(it => { const k = it.pid + '|' + it.rarity; dup[k] = (dup[k] || 0) + 1; });
+    const shown = {};
     const rows = items.map(it => {
       const def = F.petal(it.pid);
       const R = F.RARITY[it.rarity];
       const v = F.petalStats(it);
       const durPct = Math.round(100 * it.dur / it.maxDur);
+      const dk = it.pid + '|' + it.rarity;
+      const cntTxt = dup[dk] > 1 && !shown[dk] ? `<span class="dup">×${dup[dk]}</span>` : '';
+      shown[dk] = 1;
       return `<div class="bagrow${it.eq ? ' eq' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}" style="box-shadow:inset 3px 0 0 ${R.c}">`
         + `
         <span class="dot" style="background:${R.c};box-shadow:0 0 8px ${R.c}66"></span>
-        <span class="nm">${def.n}</span>
+        <span class="nm">${def.n}${cntTxt}</span>
         <span class="rt" style="color:${R.c}">${R.cn}</span>
         <span class="st">${statOf(v)}</span>
         <span class="du">${it.eq ? durPct + '%' : '—'}</span>
@@ -312,6 +325,50 @@ F.UI = {
     }).join('');
     this.el.baglist.innerHTML = (rows || '<div class="bagrow"><span class="nm">背包空空</span></div>')
       + '<div class="baghint">点击「装备」的花瓣即刻上阵；点击「卸下」收回背包</div>';
+  },
+
+  toggleCodex() {
+    const el = this.el.codex;
+    el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) this.renderCodex();
+  },
+
+  /* 怪物图鉴：每格一个小画布，用世界里的同一套画法把生物画成 48px 图标 */
+  renderCodex() {
+    const g = this.g, codex = g.codex || {};
+    const seen = F.MOBS.filter(d => (codex[d.id] || 0) > 0).length;
+    this.el.codexcount.textContent = `已发现 ${seen} / ${F.MOBS.length}`;
+    this.el.codexgrid.innerHTML = F.MOBS.map(d => {
+      const n = codex[d.id] || 0;
+      const reg = F.REGIONS.find(r => r.id === d.reg);
+      return `<div class="cximg${n ? '' : ' unk'}" data-mid="${d.id}">
+        <canvas width="48" height="48"></canvas>
+        <span class="nm">${n ? d.n : '？？？'}</span>
+        <span class="ct">${n ? '×' + n : '未发现'}</span>
+        <span class="rg">${reg ? reg.n : ''}${d.boss ? ' · Boss' : ''}</span>
+      </div>`;
+    }).join('');
+    for (const cell of this.el.codexgrid.querySelectorAll('.cximg')) {
+      const id = cell.dataset.mid;
+      const n = codex[id] || 0;
+      const c = cell.querySelector('canvas').getContext('2d');
+      const look = F.MOB_LOOK[id] || { c: '#8a93a3', c2: '#3a404c', s: 'round' };
+      c.clearRect(0, 0, 48, 48);
+      if (n) {
+        c.save();
+        c.translate(24, 27);
+        c.fillStyle = look.c;
+        F.Render.shape(c, look.s, 15, { id, hop: 0, state: 'idle', stateT: 0, phase: 1, legs: 0, segments: [] }, look);
+        c.restore();
+      } else {
+        c.fillStyle = 'rgba(120,135,160,0.22)';
+        c.beginPath(); c.ellipse(24, 27, 15, 13, 0, 0, 6.28); c.fill();
+        c.fillStyle = 'rgba(160,175,200,0.5)';
+        c.font = '700 18px -apple-system,"PingFang SC",sans-serif';
+        c.textAlign = 'center';
+        c.fillText('?', 24, 33);
+      }
+    }
   },
 
   banner(text, type) {
@@ -331,7 +388,7 @@ F.UI = {
 
     // 打开背包/帮助/账号面板（以及死亡倒计时）时暂停世界：单机游戏，
     // 别让玩家低头换装那几秒被野怪打死（实测打开背包 2 秒就掉过 20 血）
-    g.modalPause = ['bag', 'help', 'auth'].some(id => {
+    g.modalPause = ['bag', 'help', 'auth', 'codex'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
