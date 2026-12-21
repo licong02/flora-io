@@ -1033,6 +1033,18 @@ F.Render = {
     // 光晕
     F.Draw.glow(ctx, s.x, s.y, R * 3.2, '#5ee7ff', 0.22);
 
+    // 延伸状态：在轨道上画一圈淡淡的虚线，看得出来在「伸」
+    if ((p.extendT || 0) > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = 0.16 * p.extendT;
+      ctx.strokeStyle = '#9fe8ff';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, F.C.PLAYER.orbitRadius * (1 + 0.4 * p.extendT) * cam.zoom, 0, 6.2832);
+      ctx.stroke();
+      ctx.restore();
+    }
     // 花瓣（耐久越低越小、越暗；充能中不绘制）
     // 轨道半径要和判定一致：世界坐标 24 + 花瓣 range，再乘 zoom（原来没乘 zoom 也没算 range）
     const MELEE = ['spin', 'status_poison', 'status_tear', 'status_grab', 'knockback', 'slow', 'lifesteal'];
@@ -1041,7 +1053,7 @@ F.Render = {
       if (inst.recharge > 0) return;
       const a = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
       const def = F.petal(inst.pid);
-      const rr = (F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0)) * cam.zoom;
+      const rr = F.orbitRadius(p, inst) * cam.zoom;   // 基础 24 + range，按住 Shift 时 ×1.4
       const px = s.x + Math.cos(a) * rr;
       const py = s.y + Math.sin(a) * rr;
       const col = F.RARITY[inst.rarity].c;

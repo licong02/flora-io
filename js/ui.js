@@ -29,13 +29,32 @@ F.UI = {
       talent: document.getElementById('talent'),
       talentlist: document.getElementById('talentlist'),
       talentpts: document.getElementById('talentpts'),
+      talentstats: document.getElementById('talentstats'),
+      reserve: document.getElementById('reserve'),
+      craft: document.getElementById('craft'),
+      craftview: document.getElementById('craftview'),
+      craftrate: document.getElementById('craftrate'),
       help: document.getElementById('help'),
       mini: document.getElementById('minimap')
     };
     this.miniCtx = this.el.mini.getContext('2d');
     this.lastBanner = '';
-    document.getElementById('btnCombine').onclick = () => g.combine();
-    document.getElementById('btnCombineAll').onclick = () => g.combineAll();
+    document.getElementById('btnCombine').onclick = () => this.toggleCraft();
+    document.getElementById('btnCombineAll').onclick = () => { g.combineAll(); if (!this.el.craft.classList.contains('hidden')) this.renderCraft(); };
+    document.getElementById('craftOne').onclick = () => { g.combine(); this.renderCraft(); };
+    document.getElementById('craftAll').onclick = () => { g.combineAll(); this.renderCraft(); };
+    document.getElementById('talentReset').onclick = () => { if (g.resetTalents()) this.renderTalent(); };
+    // 备用槽：点一下与主槽对调
+    this.el.reserve.onclick = ev => {
+      const rs = ev.target.closest('.rslot');
+      if (!rs || rs.classList.contains('empty')) return;
+      const i = +rs.dataset.i;
+      if (g.player.swapReserve(i)) {
+        this._slotKey = '';
+        this.banner(`备用槽 ${i + 1} ↔ 主槽 ${i + 1}`);
+        if (!this.el.bag.classList.contains('hidden')) this.renderBag();
+      }
+    };
     document.getElementById('btnBag').onclick = () => this.toggleBag();
     document.getElementById('btnCodex').onclick = () => this.toggleCodex();
     document.getElementById('btnDaily').onclick = () => this.toggleDaily();
@@ -46,9 +65,17 @@ F.UI = {
       const row = ev.target.closest('.bagrow');
       if (!row || !row.dataset.uid) return;
       const p = this.g.player;
+      const uid = row.dataset.uid;
+      // 「备用」小按钮：背包 ↔ 备用槽；备用槽的行点一下 = 取回背包
+      if (ev.target.closest('.rsvbtn') || row.dataset.rsv === '1') {
+        const okr = p.toggleReserve(uid);
+        if (okr) { this._slotKey = ''; this.renderBag(); if (F.SFX) F.SFX.pickup(); }
+        else this.banner('备用槽满了（5 格），先取回一片');
+        return;
+      }
       const ok = row.dataset.eq === '1'
-        ? p.unequip(row.dataset.uid)
-        : p.equipFromBag(row.dataset.uid);
+        ? p.unequip(uid)
+        : p.equipFromBag(uid);
       if (!ok) return;
       this._slotKey = '';
       this.renderBag();
@@ -66,7 +93,16 @@ F.UI = {
       const tag = (e.target && e.target.tagName) || '';
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       const k = e.key.toLowerCase();
-      if (k === 'c') g.combine();
+      if (k >= '1' && k <= '5') {
+        const i = +k - 1;
+        if (g.player.swapReserve(i)) {
+          this._slotKey = '';
+          this.banner(`备用槽 ${k} ↔ 主槽 ${k}`);
+          if (!this.el.bag.classList.contains('hidden')) this.renderBag();
+        }
+        return;
+      }
+      if (k === 'c') { g.combine(); if (!this.el.craft.classList.contains('hidden')) this.renderCraft(); }
       if (k === 'x') g.combineAll();
       if (k === 'b') this.toggleBag();
       if (k === 'n') this.toggleCodex();
@@ -79,6 +115,7 @@ F.UI = {
         this.el.codex.classList.add('hidden');
         this.el.daily.classList.add('hidden');
         this.el.talent.classList.add('hidden');
+        this.el.craft.classList.add('hidden');
         this.el.help.classList.add('hidden');
         document.getElementById('auth').classList.add('hidden');
       }
@@ -295,8 +332,10 @@ F.UI = {
     const g = this.g, p = g.player;
     // 背包里按战力从高到低排：几十片的时候不用翻半天找能用的
     const bag = p.inventory.slice().sort((a, b) => p.score(b) - p.score(a));
-    const items = [...p.petals.map(x => ({ ...x, eq: true })), ...bag.map(x => ({ ...x, eq: false }))];
-    this.el.bagcount.textContent = `${items.length} 片 · 槽位 ${p.petals.length}/${p.slots}`;
+    const rsv = (p.reserve || []).map((x, i) => x ? { ...x, rsv: true, ri: i } : null).filter(Boolean)
+      .sort((a, b) => p.score(b) - p.score(a));
+    const items = [...p.petals.map(x => ({ ...x, eq: true })), ...rsv, ...bag.map(x => ({ ...x, eq: false }))];
+    this.el.bagcount.textContent = `${items.length} 片 · 槽位 ${p.petals.length}/${p.slots} · 备用 ${rsv.length}/5`;
     const statOf = v => {
       if (v.dmg) return `伤害 ${Math.round(v.dmg * 10) / 10}`;
       if (v.armor) return `护甲 ${Math.round(v.armor * 100)}%`;
@@ -325,14 +364,16 @@ F.UI = {
       const dk = it.pid + '|' + it.rarity;
       const cntTxt = dup[dk] > 1 && !shown[dk] ? `<span class="dup">×${dup[dk]}</span>` : '';
       shown[dk] = 1;
-      return `<div class="bagrow${it.eq ? ' eq' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}" style="box-shadow:inset 3px 0 0 ${R.c}">`
+      const actExtra = (!it.eq && !it.rsv) ? `<span class="act rsvbtn">备用</span>` : '';
+      return `<div class="bagrow${it.eq ? ' eq' : ''}${it.rsv ? ' rsv' : ''}" data-uid="${it.uid}" data-eq="${it.eq ? 1 : 0}" data-rsv="${it.rsv ? 1 : 0}" style="box-shadow:inset 3px 0 0 ${R.c}">`
         + `
         <span class="dot" style="background:${R.c};box-shadow:0 0 8px ${R.c}66"></span>
-        <span class="nm">${def.n}${cntTxt}</span>
+        <span class="nm">${def.n}${cntTxt}${it.rsv ? `<em class="rtag">备用${it.ri + 1}</em>` : ''}</span>
         <span class="rt" style="color:${R.c}">${R.cn}</span>
         <span class="st">${statOf(v)}</span>
-        <span class="du">${it.eq ? durPct + '%' : '—'}</span>
-        <span class="act">${it.eq ? '卸下' : '装备'}</span>
+        <span class="du">${it.eq || it.rsv ? durPct + '%' : '—'}</span>
+        ${actExtra}
+        <span class="act">${it.eq ? '卸下' : it.rsv ? '取回' : '装备'}</span>
       </div>`;
     }).join('');
     this.el.baglist.innerHTML = (rows || '<div class="bagrow"><span class="nm">背包空空</span></div>')
@@ -412,6 +453,58 @@ F.UI = {
     });
   },
 
+  /* ---------- 合成面板（摆出 5 片 + 成功率 + 背包网格） ---------- */
+  toggleCraft() {
+    const el = this.el.craft;
+    el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) this.renderCraft();
+  },
+
+  renderCraft() {
+    const p = this.g.player;
+    const all = [...p.petals, ...p.inventory].filter(x => F.rIdx(x.rarity) < 10);
+    const byR = {};
+    for (const x of all) (byR[x.rarity] = byR[x.rarity] || []).push(x);
+    let pick = null;
+    for (const r of F.RARITY_ORDER) {
+      if (byR[r] && byR[r].length >= 5) { pick = { r, list: byR[r].slice(0, 5), n: byR[r].length }; break; }
+    }
+    this.el.craftrate.textContent = pick ? `成功率 60% · 失败损失 2 片` : '还凑不出 5 片同档';
+    let head = '';
+    if (pick) {
+      const R = F.RARITY[pick.r], d0 = F.petal(pick.list[0].pid);
+      const ni = Math.min(F.RARITY_ORDER.length - 1, F.rIdx(pick.r) + 1);
+      const NR = F.RARITY[F.RARITY_ORDER[ni]];
+      const slots = pick.list.map(it => `<div class="cslot" style="border-color:${R.c}66">`
+        + `<span class="dot ty-${F.petal(it.pid).t}" style="background:${R.c};--c:${R.c}"></span>`
+        + `<span class="cn">${F.petal(it.pid).n}</span></div>`).join('');
+      head = `<div class="c5">${slots}<div class="carrow">→</div>`
+        + `<div class="cslot next" style="border-color:${NR.c}88"><span class="dot ty-${d0.t}" style="background:${NR.c};--c:${NR.c}"></span>`
+        + `<span class="cn" style="color:${NR.c}">${NR.cn}</span></div></div>`
+        + `<div class="cnote">${R.cn} ${d0.n} × 5（现有 ${pick.n} 片同档）</div>`;
+    } else {
+      head = `<div class="cempty">没有能凑满 5 片的同档花瓣</div>`;
+    }
+    // 背包网格：按 (种类+档位) 叠起来
+    const groups = {};
+    for (const x of all) {
+      const k = x.pid + '|' + x.rarity;
+      if (!groups[k]) groups[k] = { pid: x.pid, rarity: x.rarity, n: 0, eq: 0 };
+      groups[k].n++;
+      if (x.eq) groups[k].eq++;
+    }
+    const tiles = Object.values(groups).sort((a, b) => F.rIdx(b.rarity) - F.rIdx(a.rarity) || b.n - a.n);
+    const grid = tiles.map(t => {
+      const R = F.RARITY[t.rarity], d = F.petal(t.pid);
+      return `<div class="ctile" style="border-left-color:${R.c}">`
+        + `<span class="dot ty-${d.t}" style="background:${R.c};--c:${R.c}"></span>`
+        + `<span class="tn">${d.n}</span><span class="tc">×${t.n}</span>`
+        + (pick && t.rarity === pick.r && t.n >= 5 ? '<i class="cpick">将消耗</i>' : '')
+        + `</div>`;
+    }).join('');
+    this.el.craftview.innerHTML = head + `<div class="cgrid">${grid || '<div class="cempty">背包是空的</div>'}</div>`;
+  },
+
   toggleTalent() {
     const el = this.el.talent;
     el.classList.toggle('hidden');
@@ -422,6 +515,15 @@ F.UI = {
     const p = this.g.player;
     const pts = p.talentPts || 0;
     this.el.talentpts.textContent = `可用天赋点 ${pts}`;
+    const st = p.s || {};
+    this.el.talentstats.innerHTML =
+      `<span>伤害 <b>×${(st.dmgMult || 1).toFixed(2)}</b></span>`
+      + `<span>生命 <b>${p.maxHp}</b></span>`
+      + `<span>移速 <b>${Math.round(st.speed || 0)}</b></span>`
+      + `<span>减伤 <b>${Math.round((st.armor || 0) * 100)}%</b></span>`
+      + `<span>暴击 <b>${((st.crit || 0) * 100).toFixed(1)}%</b></span>`
+      + `<span>幸运 <b>${Math.round(st.luck || 0)}</b></span>`
+      + `<span>经验 <b>×${(st.expMult || 1).toFixed(2)}</b></span>`;
     this.el.talentlist.innerHTML = F.TALENTS.map(t => {
       const lv = (p.talents && p.talents[t.id]) || 0;
       const capped = lv >= t.max;
@@ -459,7 +561,7 @@ F.UI = {
 
     // 打开背包/帮助/账号面板（以及死亡倒计时）时暂停世界：单机游戏，
     // 别让玩家低头换装那几秒被野怪打死（实测打开背包 2 秒就掉过 20 血）
-    g.modalPause = ['bag', 'help', 'auth', 'codex', 'daily', 'talent'].some(id => {
+    g.modalPause = ['bag', 'help', 'auth', 'codex', 'daily', 'talent', 'craft'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
@@ -518,7 +620,8 @@ F.UI = {
     e.kills.textContent = g.kills;
 
     // 花瓣槽：结构只在集合变化时重建，耐久条每帧只改 transform（避免 60fps 重排整块 DOM）
-    const key = p.petals.map(x => x.uid).join(',') + '|' + p.inventory.length + '|' + p.slots;
+    const key = p.petals.map(x => x.uid).join(',') + '|' + p.inventory.length + '|' + p.slots
+      + '|' + (p.reserve || []).map(x => x ? x.uid : '-').join(',');
     if (key !== this._slotKey) {
       this._slotKey = key;
       let html = '';
@@ -542,6 +645,19 @@ F.UI = {
       e.petals.innerHTML = html;
       this._durEls = [...e.petals.querySelectorAll('.dur')];
       this._dotEls = [...e.petals.querySelectorAll('.slot .dot')];
+      // 备用槽 5 格（数字键 1-5）
+      let rhtml = '';
+      for (let i = 0; i < 5; i++) {
+        const it = (p.reserve || [])[i];
+        if (it) {
+          const col = F.RARITY[it.rarity].c, def = F.petal(it.pid);
+          rhtml += `<div class="rslot" data-i="${i}" title="${this.petalTitle(it)} · 按 ${i + 1} 与主槽对调">`
+            + `<span class="k">${i + 1}</span><span class="dot ty-${def.t}" style="background:${col};--c:${col};box-shadow:0 0 6px ${col}"></span></div>`;
+        } else {
+          rhtml += `<div class="rslot empty"><span class="k">${i + 1}</span></div>`;
+        }
+      }
+      e.reserve.innerHTML = rhtml;
     }
     // 每帧刷新耐久条
     const durs = this._durEls || [];

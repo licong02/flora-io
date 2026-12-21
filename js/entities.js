@@ -16,6 +16,8 @@ F.Player = class {
     this.exp = 0;
     this.talents = {};      // 天赋：id → 已投点数
     this.talentPts = 0;     // 可用天赋点（每升 1 级 +1）
+    this.reserve = [null, null, null, null, null];   // 备用花瓣槽（数字键 1-5 与主槽对调）
+    this.extendT = 0;       // 按住 Shift 延伸花瓣的插值 0..1
     this.maxHp = C.baseHP;
     this.hp = this.maxHp;
     this.petals = [];          // 装备中的花瓣实例
@@ -195,6 +197,32 @@ F.Player = class {
       this.inventory.push(this.petals[k]);
       this.petals[k] = inst;
     }
+    this.recompute();
+    if (this.hp > this.maxHp) this.hp = this.maxHp;
+    return true;
+  }
+
+  /* ---------- 备用槽（数字键 1-5 与主槽快速对调） ---------- */
+  /* 背包 → 备用槽，或备用槽 → 背包 */
+  toggleReserve(uid) {
+    const r = this.reserve.findIndex(x => x && String(x.uid) === String(uid));
+    if (r >= 0) { this.inventory.push(this.reserve[r]); this.reserve[r] = null; return true; }
+    const i = this.inventory.findIndex(x => String(x.uid) === String(uid));
+    if (i < 0) return false;
+    const k = this.reserve.findIndex(x => !x);
+    if (k < 0) return false;
+    this.reserve[k] = this.inventory.splice(i, 1)[0];
+    return true;
+  }
+
+  /* 数字键 1-5：备用槽 i 与主槽 i 对调（主槽空着就直接放上去） */
+  swapReserve(i) {
+    if (i < 0 || i >= this.reserve.length) return false;
+    const b = this.reserve[i];
+    if (!b) return false;
+    const a = this.petals[i] || null;
+    this.reserve[i] = a;
+    if (a) this.petals[i] = b; else this.petals.push(b);
     this.recompute();
     if (this.hp > this.maxHp) this.hp = this.maxHp;
     return true;

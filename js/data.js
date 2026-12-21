@@ -223,6 +223,9 @@ F.petalMaxDur = inst => {
 F.durFactor = inst => 0.55 + 0.45 * Math.max(0, inst.dur) / Math.max(1, inst.maxDur);
 
 /* 花瓣实例的最终数值 */
+/* 花瓣绕玩家的轨道半径：基础 24 + 花瓣 range；按住 Shift 延伸时整体 ×1.4（见 F.PLAYER.extendT） */
+F.orbitRadius = (p, inst) => (F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0)) * (1 + 0.4 * ((p && p.extendT) || 0));
+
 F.petalStats = inst => {
   const def = F.petal(inst.pid);
   const mult = F.RARITY[inst.rarity].mult;

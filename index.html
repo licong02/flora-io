@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=23">
+<link rel="stylesheet" href="css/style.css?v=24">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -28,6 +28,8 @@
 
 <!-- 花瓣槽 -->
 <div id="petals"></div>
+<!-- 备用花瓣槽（数字键 1-5 与主槽对调） -->
+<div id="reserve"></div>
 
 <!-- 按钮 -->
 <div id="btns">
@@ -127,11 +129,25 @@
   <button class="close" onclick="document.getElementById('daily').classList.add('hidden')">关闭</button>
 </div>
 
+<!-- 合成面板（参考 florr.io 的 craft：摆出 5 片、写清成功率） -->
+<div id="craft" class="panel hidden">
+  <h3>合成 <small id="craftrate"></small></h3>
+  <div id="craftview"></div>
+  <div class="craftbtns">
+    <button id="craftOne" class="close">合成一次</button>
+    <button id="craftAll" class="ghost">一键合成</button>
+  </div>
+  <p class="note">5 片同档花瓣 → 60% 概率升一档；失败只损失 2 片，另 3 片退回。上面摆的是当前最低档能凑满 5 片的那组。</p>
+  <button class="close" onclick="document.getElementById('craft').classList.add('hidden')">关闭</button>
+</div>
+
 <!-- 天赋（参考 florr.io 的 talent） -->
 <div id="talent" class="panel hidden">
   <h3>天赋 <small id="talentpts"></small></h3>
+  <div id="talentstats" class="tstats"></div>
   <div id="talentlist"></div>
   <p class="note">每升 1 级得 1 点天赋点，点「+」投入；已投的点立刻生效。</p>
+  <button id="talentReset" class="ghost" style="width:100%;padding:10px;border-radius:10px;cursor:pointer;font-family:inherit;font-size:12.5px;font-weight:700">重置天赋（返还全部点数）</button>
   <button class="close" onclick="document.getElementById('talent').classList.add('hidden')">关闭</button>
 </div>
 
@@ -147,7 +163,9 @@
     <li><b>花瓣会格挡</b>：朝攻击方向的花瓣先替你挨打，代价是耐久骤降</li>
     <li>踩过掉落的花瓣即可拾取（5 秒内仅击杀者能捡）</li>
     <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>N</b> 图鉴 · <b>K</b> 悬赏 · <b>T</b> 天赋 · <b>P</b> 暂停 · <b>M</b> 静音</li>
-    <li><b>天赋</b>：每升 1 级得 1 点，按 <b>T</b> 打开，点「+」投到伤害 / 生命 / 移速 / 转速 / 幸运 / 减伤 / 经验 / 拾取范围上</li>
+    <li><b>天赋</b>：每升 1 级得 1 点，按 <b>T</b> 打开，点「+」投到伤害 / 生命 / 移速 / 转速 / 幸运 / 减伤 / 经验 / 拾取范围上；面板里可以「重置天赋」全额返还</li>
+    <li><b>按住 Shift 延伸花瓣</b>：轨道半径 ×1.4（打远处 / 走位时拉开），转速 ×0.8</li>
+    <li><b>备用槽</b>（主槽下面一排 5 格）：在背包里点「备用」把花瓣放进去，按 <b>1–5</b> 和主槽对应的那片即时对调；点备用槽也能换</li>
     <li>击杀会掉出<b>经验光球</b>（绿色小点），飞到身上才算进账</li>
     <li><b>一键合成</b>会把当前所有能凑满 5 片同档的花瓣连合到底，品质一路往上顶；
       失败只损失 2 片，另外 3 片退回</li>
@@ -164,15 +182,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=23"></script>
-<script src="js/account.js?v=23"></script>
-<script src="js/engine.js?v=23"></script>
-<script src="js/sfx.js?v=23"></script>
-<script src="js/entities.js?v=23"></script>
-<script src="js/mobs.js?v=23"></script>
-<script src="js/game.js?v=23"></script>
-<script src="js/render.js?v=23"></script>
-<script src="js/ui.js?v=23"></script>
-<script src="js/main.js?v=23"></script>
+<script src="js/data.js?v=24"></script>
+<script src="js/account.js?v=24"></script>
+<script src="js/engine.js?v=24"></script>
+<script src="js/sfx.js?v=24"></script>
+<script src="js/entities.js?v=24"></script>
+<script src="js/mobs.js?v=24"></script>
+<script src="js/game.js?v=24"></script>
+<script src="js/render.js?v=24"></script>
+<script src="js/ui.js?v=24"></script>
+<script src="js/main.js?v=24"></script>
 </body>
 </html>

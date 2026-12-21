@@ -55,6 +55,7 @@ F.Game = class {
       daily: this.daily,
       talents: p.talents,
       talentPts: p.talentPts,
+      reserve: p.reserve.map(o => o ? { pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) } : null),
       petals: p.petals.map(o => ({ pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) })),
       inventory: p.inventory.map(o => ({ pid: o.pid, rarity: o.rarity }))
     };
@@ -79,6 +80,8 @@ F.Game = class {
       p.petals = pet.slice(0, p.slots);
     }
     p.inventory = (s.inventory || []).map(rebuild).filter(Boolean);
+    p.reserve = (s.reserve || []).slice(0, 5).map(o => o ? rebuild(o) : null);
+    while (p.reserve.length < 5) p.reserve.push(null);
     p.recompute();
     p.hp = Math.max(1, Math.min(p.maxHp, s.hp || p.maxHp));
     p.x = s.x != null ? s.x : -40;
@@ -219,6 +222,11 @@ F.Game = class {
       if (this.t >= p.respawnAt) this.respawn();
     } else {
       this.movePlayer(dt);
+      // 兜底：万一被挤出了所有区域（理论上 regionAt 拦着走不出去），送回花之村庄
+      if (!F.regionAt(p.x, p.y)) {
+        p.x = -40; p.y = 1130;
+        this.banner('好像出界了，已把你送回花之村庄', 'warn');
+      }
       this.updatePetals(dt);
       // 回血
       if (this.t - p.lastHurt > F.C.PLAYER.regenDelay) {
@@ -348,6 +356,9 @@ F.Game = class {
   movePlayer(dt) {
     const p = this.player;
     p.region = F.regionAt(p.x, p.y);
+    // 按住 Shift 延伸花瓣（florr 的 hold-to-extend）：轨道 ×1.4、转速 ×0.8
+    const wantExt = this.input && this.input.keys && this.input.keys['shift'] ? 1 : 0;
+    p.extendT = (p.extendT || 0) + (wantExt - (p.extendT || 0)) * Math.min(1, dt * 10);
     if (p.stunT > 0) return;   // 被食人花禁锢：只能原地挨打
     const mv = this.input.moveVector();
     let vx = mv.x, vy = mv.y;
@@ -382,7 +393,7 @@ F.Game = class {
   updatePetals(dt) {
     const p = this.player;
     if (p.dead) return;
-    p.angle += p.s.rot * dt;
+    p.angle += p.s.rot * (1 - 0.2 * (p.extendT || 0)) * dt;   // 延伸时转速 ×0.8
     const n = p.petals.length;
     p.petalPos = [];
 
@@ -396,7 +407,7 @@ F.Game = class {
         return;
       }
       const baseAng = p.angle + (i * 360 / Math.max(1, n)) * Math.PI / 180;
-      const radius = F.C.PLAYER.orbitRadius + (F.petalStats(inst).range || 0);
+      const radius = F.orbitRadius(p, inst);
       const px = p.x + Math.cos(baseAng) * radius;
       const py = p.y + Math.sin(baseAng) * radius;
       p.petalPos.push({ x: px, y: py, ang: baseAng, inst });
@@ -860,6 +871,18 @@ F.Game = class {
       if (q.prog >= q.goal) { q.done = true; finished = true; }
     }
     if (finished) this.banner('悬赏可领取：按 K 打开悬赏面板', 'good');
+  }
+
+  /* 重置天赋：把已投的点全部退回 */
+  resetTalents() {
+    const p = this.player;
+    const spent = Object.values(p.talents || {}).reduce((a, b) => a + b, 0);
+    if (!spent) return 0;
+    p.talentPts += spent;
+    p.talents = {};
+    p.recompute();
+    this.banner(`天赋已重置，返还 ${spent} 点`, 'good');
+    return spent;
   }
 
   /* 花 1 点天赋点：某条天赋 +1 级，立刻重算属性 */
