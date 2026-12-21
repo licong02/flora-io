@@ -23,6 +23,9 @@ F.UI = {
       codex: document.getElementById('codex'),
       codexgrid: document.getElementById('codexgrid'),
       codexcount: document.getElementById('codexcount'),
+      daily: document.getElementById('daily'),
+      dailylist: document.getElementById('dailylist'),
+      dailycount: document.getElementById('dailycount'),
       help: document.getElementById('help'),
       mini: document.getElementById('minimap')
     };
@@ -32,6 +35,7 @@ F.UI = {
     document.getElementById('btnCombineAll').onclick = () => g.combineAll();
     document.getElementById('btnBag').onclick = () => this.toggleBag();
     document.getElementById('btnCodex').onclick = () => this.toggleCodex();
+    document.getElementById('btnDaily').onclick = () => this.toggleDaily();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
     // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
     this.el.baglist.onclick = ev => {
@@ -62,11 +66,13 @@ F.UI = {
       if (k === 'x') g.combineAll();
       if (k === 'b') this.toggleBag();
       if (k === 'n') this.toggleCodex();
+      if (k === 'k') this.toggleDaily();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
       if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');
       if (k === 'escape') {
         this.el.bag.classList.add('hidden');
         this.el.codex.classList.add('hidden');
+        this.el.daily.classList.add('hidden');
         this.el.help.classList.add('hidden');
         document.getElementById('auth').classList.add('hidden');
       }
@@ -371,6 +377,35 @@ F.UI = {
     }
   },
 
+  toggleDaily() {
+    const el = this.el.daily;
+    el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) this.renderDaily();
+  },
+
+  renderDaily() {
+    const g = this.g;
+    const d = g.ensureDaily();
+    const doneN = d.quests.filter(q => q.claimed).length;
+    this.el.dailycount.textContent = `已完成 ${doneN} / ${d.quests.length}`;
+    this.el.dailylist.innerHTML = d.quests.map((q, i) => {
+      const pct = Math.min(1, q.prog / q.goal);
+      const right = q.claimed ? '<span class="dok">已领取</span>'
+        : q.done ? `<button class="claim" data-i="${i}">领取</button>`
+        : `<span class="dnum">${q.prog}/${q.goal}</span>`;
+      return `<div class="drow${q.claimed ? ' done' : ''}${q.done && !q.claimed ? ' ready' : ''}">
+        <div class="dtop"><b>${q.title}</b><span class="ddesc">${q.desc}</span>${right}</div>
+        <div class="dbar"><i style="transform:scaleX(${pct.toFixed(3)})"></i></div>
+      </div>`;
+    }).join('');
+    this.el.dailylist.querySelectorAll('button.claim').forEach(b => {
+      b.onclick = () => {
+        const r = g.claimQuest(+b.dataset.i);
+        if (r) this.renderDaily();
+      };
+    });
+  },
+
   banner(text, type) {
     const b = this.el.banner;
     b.textContent = text;
@@ -388,7 +423,7 @@ F.UI = {
 
     // 打开背包/帮助/账号面板（以及死亡倒计时）时暂停世界：单机游戏，
     // 别让玩家低头换装那几秒被野怪打死（实测打开背包 2 秒就掉过 20 血）
-    g.modalPause = ['bag', 'help', 'auth', 'codex'].some(id => {
+    g.modalPause = ['bag', 'help', 'auth', 'codex', 'daily'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });

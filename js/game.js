@@ -20,6 +20,7 @@ F.Game = class {
     this.rings = [];       // 环形冲击波（升级 / Boss 激怒 / 击杀）
     this.orbs = [];        // 经验光球（florr 式：击杀后掉出来、飞到你身上）
     this.codex = {};       // 怪物图鉴：id → 累计击杀数
+    this.daily = null;     // 每日悬赏 { date, quests }
     this.paused = false;
     this.spawnTimer = 0;
     this.buildDecor();
@@ -51,6 +52,7 @@ F.Game = class {
       kills: this.kills,
       playtime: Math.round(this.t),
       codex: this.codex,
+      daily: this.daily,
       petals: p.petals.map(o => ({ pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) })),
       inventory: p.inventory.map(o => ({ pid: o.pid, rarity: o.rarity }))
     };
@@ -86,6 +88,8 @@ F.Game = class {
     p.invuln = 5;
     this.kills = s.kills || 0;
     this.codex = s.codex || {};
+    this.daily = s.daily || null;
+    this.ensureDaily();
     this.cam.x = p.x;
     this.cam.y = p.y;
     this.cam.follow(p.x, p.y, 1);
@@ -737,6 +741,7 @@ F.Game = class {
           `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 13);
         this.particles.spawn(pk.x, pk.y, { n: 10, color: F.RARITY[pk.rarity].c, spMax: 160 });
         this.pickups.splice(i, 1);
+        if (F.rIdx(pk.rarity) >= 2) this.dailyAdd('rare', 1);
         if (F.SFX) F.SFX.pickup();
       }
     }
@@ -746,6 +751,8 @@ F.Game = class {
     this.kills++;
     const p = this.player;
     this.codex[m.id] = (this.codex[m.id] || 0) + 1;
+    this.dailyAdd('kill', 1);
+    if (m.boss) this.dailyAdd('boss', 1);
     // 经验不再直接进账：掉一地小光球，飞到你身上才算（florr.io 的做法，击杀更有反馈）
     this.spawnExpOrbs(m.x, m.y, Math.round(m.maxHp * 0.3), m.boss);
 
@@ -801,6 +808,74 @@ F.Game = class {
     this.cam.x = p.x; this.cam.y = p.y;
   }
 
+  /* ---------- 每日悬赏（参考 florr.io 的 Challenge：每天 3 个小目标） ---------- */
+  todayKey() {
+    const d = new Date();
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  ensureDaily() {
+    const key = this.todayKey();
+    if (this.daily && this.daily.date === key) return this.daily;
+    // 日期做种子：同一天不管刷新几次，拿到的都是同一组悬赏
+    let seed = 0;
+    for (const ch of key) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    const lvl = this.player ? this.player.level : 1;
+    const pool = [
+      { kind: 'kill', title: '清剿', goal: 20 + Math.floor(rnd() * 3) * 10, desc: n => `击杀任意生物 ${n} 只` },
+      { kind: 'combine', title: '炼成', goal: 2 + Math.floor(rnd() * 2), desc: n => `成功合成花瓣 ${n} 次` },
+      { kind: 'rare', title: '寻珍', goal: 2 + Math.floor(rnd() * 2), desc: n => `拾取稀有及以上花瓣 ${n} 片` },
+      { kind: 'level', title: '绽放', goal: 1, desc: () => '升 1 级' },
+      // Boss 悬赏只给 6 级以上的玩家（蜂后门槛），免得新手接到打不过的任务
+      { kind: 'boss', title: '讨伐', goal: 1, desc: () => '击败任意一只 Boss' }
+    ].filter(q => q.kind !== 'boss' || lvl >= 6);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rnd() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const quests = pool.slice(0, 3).map(q => ({
+      kind: q.kind, title: q.title, goal: q.goal, desc: q.desc(q.goal),
+      prog: 0, done: false, claimed: false
+    }));
+    this.daily = { date: key, quests };
+    return this.daily;
+  }
+
+  dailyAdd(kind, n = 1) {
+    if (n <= 0) return;
+    const d = this.ensureDaily();
+    let finished = false;
+    for (const q of d.quests) {
+      if (q.kind !== kind || q.claimed || q.prog >= q.goal) continue;
+      q.prog = Math.min(q.goal, q.prog + n);
+      if (q.prog >= q.goal) { q.done = true; finished = true; }
+    }
+    if (finished) this.banner('悬赏可领取：按 K 打开悬赏面板', 'good');
+  }
+
+  claimQuest(i) {
+    const d = this.ensureDaily();
+    const q = d.quests[i];
+    const p = this.player;
+    if (!q || !q.done || q.claimed || !p) return null;
+    q.claimed = true;
+    const exp = 80 + p.level * 20;
+    p.gainExp(exp);
+    const defs = F.PETALS;
+    const pid = defs[Math.floor(Math.random() * defs.length)].id;
+    const inst = F.makePetal(pid, 'unusual');
+    p.inventory.push(inst);
+    p.recompute();
+    this._slotKey = '';    // 让花瓣槽重绘（+N 计数变化）
+    this.floats.add(p.x, p.y - 34, '悬赏完成', '#ffd166', 15);
+    this.particles.spawn(p.x, p.y, { n: 20, color: '#ffd166', spMax: 200 });
+    if (F.SFX) F.SFX.levelup();
+    // 奖励横幅放在最后：gainExp 可能顺手弹了「升级」，别把它顶掉
+    this.banner(`悬赏奖励：+${exp} 经验 · ${F.petal(pid).n}（少见）`, 'good');
+    return { exp, pid };
+  }
+
   banner(msg, type) {
     this.eventMsg = msg; this.eventT = 3; this.eventType = type || '';
     if (F.UI && F.UI.el && F.UI.el.banner) F.UI.banner(msg, type);
@@ -836,6 +911,7 @@ F.Game = class {
           const inst = F.makePetal(use[0].pid, nextR);
           p.equip(inst);
           p.recompute();
+          this.dailyAdd('combine', 1);
           if (!silent) this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`, 'good');
           this._lastOk = true;
         } else {

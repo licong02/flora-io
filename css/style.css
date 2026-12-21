@@ -228,3 +228,17 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 @media(max-width:520px){#codexgrid{grid-template-columns:repeat(3,1fr);gap:6px}}
 /* 背包：同名同档的 ×N 徽标 */
 .bagrow .dup{margin-left:6px;font-size:10.5px;font-weight:700;color:#9fb4d6}
+
+/* 每日悬赏 */
+#daily{width:min(92vw,460px)}
+.drow{padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.08);margin-bottom:8px}
+.drow.ready{border-color:rgba(255,209,102,.45);background:rgba(255,209,102,.06)}
+.drow.done{opacity:.5}
+.dtop{display:flex;align-items:center;gap:8px}
+.dtop b{font-size:13px;color:#ffe7a6;flex:0 0 auto}
+.ddesc{flex:1;font-size:12px;color:#b6c4dc}
+.dnum{font-size:11.5px;font-weight:700;color:#8fa0b8}
+.dok{font-size:11.5px;color:#7EEF6D}
+.drow .claim{border:0;border-radius:8px;padding:5px 12px;font-size:11.5px;font-weight:700;cursor:pointer;color:#1a1300;background:linear-gradient(180deg,#ffe38a,#f5c542);font-family:inherit}
+.dbar{height:5px;border-radius:3px;background:rgba(0,0,0,.45);margin-top:7px;overflow:hidden}
+.dbar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,#ffd166,#ffe9a8);transform-origin:left center}
