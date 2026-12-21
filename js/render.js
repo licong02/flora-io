@@ -38,13 +38,14 @@ F.MOB_LOOK = {
 };
 
 /* 各区域地面斑块的两组色调（亮斑 / 暗斑），只加氛围不加对比度 */
+// 每块斑要叠 3 层做羽化，所以单层 alpha 取原来的 0.45 倍：中心 ≈1.35x，边缘 0.45x
 const GROUND_TINT = {
-  meadow:  ['rgba(150,220,130,0.032)', 'rgba(4,20,10,0.065)'],
-  forest:  ['rgba(70,140,90,0.030)',   'rgba(0,8,6,0.090)'],
-  wetland: ['rgba(110,200,230,0.030)', 'rgba(0,10,18,0.065)'],
-  desert:  ['rgba(235,205,140,0.030)', 'rgba(0,0,0,0.055)'],
-  core:    ['rgba(190,120,255,0.030)', 'rgba(6,0,14,0.080)'],
-  village: ['rgba(255,255,255,0.020)', 'rgba(0,0,0,0.040)']
+  meadow:  ['rgba(150,220,130,0.014)', 'rgba(4,20,10,0.029)'],
+  forest:  ['rgba(70,140,90,0.013)',   'rgba(0,8,6,0.040)'],
+  wetland: ['rgba(110,200,230,0.013)', 'rgba(0,10,18,0.029)'],
+  desert:  ['rgba(235,205,140,0.013)', 'rgba(0,0,0,0.025)'],
+  core:    ['rgba(190,120,255,0.013)', 'rgba(6,0,14,0.036)'],
+  village: ['rgba(255,255,255,0.009)', 'rgba(0,0,0,0.018)']
 };
 
 F.Render = {
@@ -65,8 +66,8 @@ F.Render = {
       const tl = cam.worldToScreen(r.x, r.y);
       const br = cam.worldToScreen(r.x + r.w, r.y + r.h);
       // 区域底色
-      ctx.fillStyle = r.safe ? '#20301f' : r.bg;
-      ctx.globalAlpha = 0.68;
+      ctx.fillStyle = r.safe ? '#22331f' : r.bg;
+      ctx.globalAlpha = 0.78;
       ctx.fillRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
       ctx.globalAlpha = 1;
 
@@ -82,10 +83,19 @@ F.Render = {
       for (let y = tl.y; y < br.y; y += step) { ctx.moveTo(tl.x, y); ctx.lineTo(br.x, y); }
       ctx.stroke();
 
-      // 边界
-      ctx.strokeStyle = r.safe ? 'rgba(120,230,140,0.35)' : 'rgba(255,255,255,0.055)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      // 边界（安全区：细线 + 内发光；普通区域：很淡的线）
+      if (r.safe) {
+        ctx.strokeStyle = 'rgba(140,235,165,0.07)';
+        ctx.lineWidth = 9;
+        ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+        ctx.strokeStyle = 'rgba(150,240,175,0.42)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      } else {
+        ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+      }
 
       // 区域名（带胶囊底，压在任何底色上都看得清）
       ctx.font = '700 12px -apple-system,"PingFang SC",sans-serif';
@@ -123,10 +133,15 @@ F.Render = {
         if (px < r.x || px > r.x + r.w || py < r.y || py > r.y + r.h) continue;
         const s = cam.worldToScreen(px, py);
         const rad = (42 + H2(tx + 5, ty + 9) * 74) * z;
+        const ry = rad * (0.55 + H2(tx + 7, ty + 3) * 0.35);
+        const rot = H2(tx + 9, ty + 1) * 3;
         ctx.fillStyle = H2(tx + 1, ty + 2) < 0.55 ? tints[0] : tints[1];
-        ctx.beginPath();
-        ctx.ellipse(s.x, s.y, rad, rad * (0.55 + H2(tx + 7, ty + 3) * 0.35), H2(tx + 9, ty + 1) * 3, 0, 6.2832);
-        ctx.fill();
+        // 三层同心椭圆叠出羽化边：单层硬边椭圆看起来像贴纸
+        for (const k of [1, 0.74, 0.48]) {
+          ctx.beginPath();
+          ctx.ellipse(s.x, s.y, rad * k, ry * k, rot, 0, 6.2832);
+          ctx.fill();
+        }
       }
     }
     // 内边缘压暗：四边往里收一点阴影，区域有「厚」感
@@ -137,27 +152,58 @@ F.Render = {
     ctx.restore();
   },
 
-  /* 村庄中心的小广场：石圈 + 四角灯火，给安全区一个视觉焦点 */
+  /* 村庄中心的小广场：铺石环 + 花瓣纹 + 四盏灯，给安全区一个视觉焦点 */
   _plaza(g, r) {
     const { ctx, cam } = g;
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2, z = cam.zoom;
     const c = cam.worldToScreen(cx, cy);
+    const t = performance.now() / 1000;
     ctx.save();
-    ctx.fillStyle = 'rgba(200,220,200,0.045)';
-    ctx.beginPath(); ctx.arc(c.x, c.y, 82 * z, 0, 6.2832); ctx.fill();
-    ctx.strokeStyle = 'rgba(190,230,200,0.16)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(c.x, c.y, 82 * z, 0, 6.2832); ctx.stroke();
-    ctx.setLineDash([7 * z, 9 * z]);
-    ctx.strokeStyle = 'rgba(190,230,200,0.12)';
-    ctx.beginPath(); ctx.arc(c.x, c.y, 58 * z, 0, 6.2832); ctx.stroke();
+    // 铺石圆盘：浅色底 + 两圈石环
+    const grd = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, 92 * z);
+    grd.addColorStop(0, 'rgba(210,235,215,0.085)');
+    grd.addColorStop(0.72, 'rgba(200,225,205,0.045)');
+    grd.addColorStop(1, 'rgba(200,225,205,0)');
+    ctx.fillStyle = grd;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 92 * z, 0, 6.2832); ctx.fill();
+    ctx.strokeStyle = 'rgba(190,235,205,0.22)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(c.x, c.y, 88 * z, 0, 6.2832); ctx.stroke();
+    ctx.setLineDash([6 * z, 8 * z]);
+    ctx.strokeStyle = 'rgba(190,235,205,0.14)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 64 * z, 0, 6.2832); ctx.stroke();
     ctx.setLineDash([]);
-    // 四盏灯
+    // 石板缝：16 条短放射线
+    ctx.strokeStyle = 'rgba(190,235,205,0.07)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * 6.2832 + 0.1;
+      ctx.moveTo(c.x + Math.cos(a) * 66 * z, c.y + Math.sin(a) * 66 * z);
+      ctx.lineTo(c.x + Math.cos(a) * 86 * z, c.y + Math.sin(a) * 86 * z);
+    }
+    ctx.stroke();
+    // 中心花瓣纹：8 片圆瓣
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * 6.2832 + t * 0.04;
+      const px = c.x + Math.cos(a) * 22 * z, py = c.y + Math.sin(a) * 22 * z;
+      ctx.fillStyle = i % 2 ? 'rgba(255,225,150,0.10)' : 'rgba(255,225,150,0.055)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, 17 * z, 8.5 * z, a, 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.fillStyle = 'rgba(255,236,170,0.16)';
+    ctx.beginPath(); ctx.arc(c.x, c.y, 5.5 * z, 0, 6.2832); ctx.fill();
+    // 四盏灯：灯杆 + 暖光（原来只有一个 2.6px 的点，像灰尘）
     for (let i = 0; i < 4; i++) {
       const a = Math.PI / 4 + i * Math.PI / 2;
-      const lx = c.x + Math.cos(a) * 72 * z, ly = c.y + Math.sin(a) * 72 * z;
-      F.Draw.glow(ctx, lx, ly, 16 * z, '#ffe9a8', 0.35);
-      ctx.fillStyle = '#ffe9a8';
-      ctx.beginPath(); ctx.arc(lx, ly, 2.6 * z, 0, 6.2832); ctx.fill();
+      const lx = c.x + Math.cos(a) * 78 * z, ly = c.y + Math.sin(a) * 78 * z;
+      const flick = 0.85 + 0.15 * Math.sin(t * 2.2 + i * 1.9);
+      ctx.strokeStyle = 'rgba(30,40,34,0.75)'; ctx.lineWidth = 2.4 * z;
+      ctx.beginPath(); ctx.moveTo(lx, ly + 13 * z); ctx.lineTo(lx, ly + 2 * z); ctx.stroke();
+      F.Draw.glow(ctx, lx, ly, 26 * z, '#ffe2a0', 0.30 * flick);
+      ctx.fillStyle = '#fff0c4';
+      ctx.beginPath(); ctx.arc(lx, ly, 3.1 * z, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = 'rgba(60,48,28,0.8)'; ctx.lineWidth = 1.5 * z;
+      ctx.beginPath(); ctx.arc(lx, ly, 4.6 * z, 0, 6.2832); ctx.stroke();
     }
     ctx.restore();
   },
@@ -498,7 +544,17 @@ F.Render = {
       {
         const frac = Math.max(0, m.hp / m.maxHp);
         const hurt = frac < 1 || m.boss;
+        // 远处名字淡一点；顶到左上/右上 HUD 区域就不画，别和血条文字打架
+        const dP = Math.hypot(m.x - g.player.x, m.y - g.player.y);
+        const fade = m.boss ? 1 : Math.max(0.35, Math.min(1, 1.25 - dP / 520));
+        const nmY0 = s.y - R - (hurt ? 24 : 16);
+        if (!m.boss && (nmY0 < 66 || (s.x < 300 && nmY0 < 96)
+            || (s.x > cam.w - 240 && nmY0 < 230)
+            || (s.x > cam.w - 160 && nmY0 > cam.h - 360 && nmY0 < cam.h - 30))) {
+          // 被 HUD 挡住的名字跳过（仍会画下面的预警/毒点）
+        } else {
         ctx.save();
+        ctx.globalAlpha = fade;
         ctx.font = `700 ${m.boss ? 12 : 10.5}px -apple-system,"PingFang SC",sans-serif`;
         ctx.textAlign = 'center';
         ctx.lineJoin = 'round';
@@ -516,6 +572,7 @@ F.Render = {
           ctx.fillRect(s.x - bw / 2, nmY + 5, bw * frac, 4);
         }
         ctx.restore();
+        }
       }
       if (m.poisonT > 0) {
         ctx.fillStyle = 'rgba(157,255,107,0.85)';
@@ -886,7 +943,7 @@ F.Render = {
     const p = g.player;
     if (!p || p.dead) return;
     const s = cam.worldToScreen(p.x, p.y);
-    const R = p.r * cam.zoom;
+    const R = p.r * cam.zoom * 1.06;   // 稍微画大一点点，脸和轮廓才立得住
 
     if (p.invuln > 0 && Math.floor(g.t * 10) % 2 === 0) ctx.globalAlpha = 0.5;
 
@@ -945,6 +1002,14 @@ F.Render = {
     ctx.fillStyle = grd;
     ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, 6.28); ctx.fill();
     ctx.restore();
+    // 深色描边 + 左上高光：像 florr 那样有一圈「勾线」，在草地上才不糊
+    ctx.strokeStyle = 'rgba(10,14,18,0.55)';
+    ctx.lineWidth = Math.max(1.6, R * 0.11);
+    ctx.beginPath(); ctx.arc(s.x, s.y, R, 0, 6.28); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.lineWidth = Math.max(1.2, R * 0.09);
+    ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.arc(s.x, s.y, R * 0.74, Math.PI * 1.06, Math.PI * 1.44); ctx.stroke();
 
     // 花心
     ctx.fillStyle = 'rgba(120,80,0,0.35)';
@@ -991,46 +1056,78 @@ F.Render = {
   /* 按花瓣类型区分外形：攻击=尖刺/箭，防御=壳，辅助=叶，特殊=星 */
   petalShape(ctx, def, sc) {
     const m = def.m, t = def.t;
+    const ink = () => {
+      ctx.strokeStyle = 'rgba(8,12,16,0.42)';
+      ctx.lineWidth = 1.5;
+      ctx.lineJoin = 'round';
+      ctx.stroke();
+    };
     if (t === 'defense') {
-      F.Draw.poly(ctx, 0, 0, 8 * sc, 6, 0);
+      F.Draw.poly(ctx, 0, 0, 8.6 * sc, 6, 0);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-      ctx.lineWidth = 1.2;
+      ink();
+      ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+      ctx.lineWidth = 1.1;
       ctx.stroke();
       return;
     }
     if (t === 'support') {
       ctx.beginPath();
-      ctx.ellipse(0, 0, 9.5 * sc, 6 * sc, 0, 0, 6.28);
+      ctx.ellipse(0, 0, 10 * sc, 6.4 * sc, 0, 0, 6.28);
       ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ink();
+      ctx.fillStyle = 'rgba(255,255,255,0.42)';
       ctx.beginPath();
-      ctx.ellipse(-2 * sc, -1.5 * sc, 3.4 * sc, 1.6 * sc, 0, 0, 6.28);
+      ctx.ellipse(-2 * sc, -1.7 * sc, 3.6 * sc, 1.7 * sc, 0, 0, 6.28);
       ctx.fill();
       return;
     }
     if (t === 'special') {
-      F.Draw.poly(ctx, 0, 0, 10 * sc, 5, -Math.PI / 2);
+      F.Draw.poly(ctx, 0, 0, 10.5 * sc, 5, -Math.PI / 2);
       ctx.fill();
+      ink();
       return;
     }
     // attack
     if (['line', 'pierce_line', 'dart', 'boom', 'homing', 'boulder'].includes(m)) {
       ctx.beginPath();
-      ctx.moveTo(10 * sc, 0);
-      ctx.lineTo(0, 5 * sc);
-      ctx.lineTo(-7 * sc, 0);
-      ctx.lineTo(0, -5 * sc);
+      ctx.moveTo(11 * sc, 0);
+      ctx.lineTo(0, 5.4 * sc);
+      ctx.lineTo(-7.6 * sc, 0);
+      ctx.lineTo(0, -5.4 * sc);
       ctx.closePath();
       ctx.fill();
+      ink();
       return;
     }
     ctx.beginPath();
-    ctx.moveTo(11 * sc, 0);
-    ctx.lineTo(-6 * sc, 5 * sc);
-    ctx.lineTo(-6 * sc, -5 * sc);
+    ctx.moveTo(12 * sc, 0);
+    ctx.lineTo(-6.4 * sc, 5.4 * sc);
+    ctx.lineTo(-6.4 * sc, -5.4 * sc);
     ctx.closePath();
     ctx.fill();
+    ink();
+  },
+
+  /* 白天飘着的花粉微粒：给静止的地面一点空气感（夜里换成 nightOverlay 里的萤火虫） */
+  pollen(g) {
+    const day = 1 - (g.nightMix || 0);
+    if (day < 0.3) return;
+    const { ctx, cam, W, H } = g;
+    const t = performance.now() / 1000;
+    const spanX = cam.w / cam.zoom + 220, spanY = cam.h / cam.zoom + 200;
+    for (let i = 0; i < 16; i++) {
+      const h1 = F.Util.hash2(i * 13 + 7, 5), h2 = F.Util.hash2(i * 5 + 3, 29);
+      const bx = cam.x + (h1 - 0.5) * spanX + Math.sin(t * 0.22 + i * 1.7) * 34;
+      const by = cam.y + (h2 - 0.5) * spanY + Math.cos(t * 0.18 + i * 1.3) * 24;
+      const s = cam.worldToScreen(bx, by);
+      if (s.x < -10 || s.y < -10 || s.x > W + 10 || s.y > H + 10) continue;
+      const tw = Math.max(0, Math.sin(t * (0.6 + (i % 4) * 0.14) + i * 2.1));
+      ctx.globalAlpha = tw * 0.42 * day;
+      ctx.fillStyle = i % 3 ? '#fff2c2' : '#dcffb0';
+      ctx.beginPath(); ctx.arc(s.x, s.y, 1.2 + (i % 3) * 0.45, 0, 6.2832); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   },
 
   /* 环形冲击波（升级 / Boss 激怒 / Boss 击杀） */

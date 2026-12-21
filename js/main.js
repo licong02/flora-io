@@ -31,6 +31,7 @@
     F.Render.world(g);
     F.Render.voidWall(g);
     F.Render.decor(g);
+    F.Render.pollen(g);
     F.Render.hazards(g);
     F.Render.pickups(g);
     F.Render.orbs(g);

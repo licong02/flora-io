@@ -456,11 +456,15 @@ F.UI = {
     const hpPct = Math.max(0, p.hp / p.maxHp);
     e.hpfill.style.transform = `scaleX(${hpPct})`;
     if (!this._hpBar) this._hpBar = document.querySelector('.bar.hp');
-    if (this._hpBar && this._hpBar.classList.contains('low') !== (hpPct < 0.3)) {
-      this._hpBar.classList.toggle('low', hpPct < 0.3);
+    if (this._hpBar) {
+      const st = hpPct < 0.25 ? 'low' : hpPct < 0.5 ? 'mid' : '';
+      if (this._hpCls !== st) {
+        this._hpCls = st;
+        this._hpBar.classList.remove('low', 'mid');
+        if (st) this._hpBar.classList.add(st);
+      }
     }
     e.hptext.textContent = `${Math.max(0, Math.ceil(p.hp))} / ${p.maxHp}`;
-    e.hptext.style.color = hpPct < 0.3 ? '#ffd0d8' : '';
     const expPct = Math.min(1, p.exp / p.expNeeded);
     e.expfill.style.transform = `scaleX(${expPct})`;
     const reg = p.region;
