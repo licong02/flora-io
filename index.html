@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=22">
+<link rel="stylesheet" href="css/style.css?v=23">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -36,6 +36,7 @@
   <button id="btnBag" title="背包与图鉴">背包 <kbd>B</kbd></button>
   <button id="btnCodex" title="怪物图鉴：打过哪些虫、各杀了多少">图鉴 <kbd>N</kbd></button>
   <button id="btnDaily" title="每日悬赏：每天 3 个小目标，完成领经验与花瓣">悬赏 <kbd>K</kbd></button>
+  <button id="btnTalent" title="天赋：每升 1 级得 1 点，按 T 分配">天赋 <kbd>T</kbd></button>
   <button id="btnHelp" title="帮助">? </button>
 </div>
 
@@ -126,6 +127,14 @@
   <button class="close" onclick="document.getElementById('daily').classList.add('hidden')">关闭</button>
 </div>
 
+<!-- 天赋（参考 florr.io 的 talent） -->
+<div id="talent" class="panel hidden">
+  <h3>天赋 <small id="talentpts"></small></h3>
+  <div id="talentlist"></div>
+  <p class="note">每升 1 级得 1 点天赋点，点「+」投入；已投的点立刻生效。</p>
+  <button class="close" onclick="document.getElementById('talent').classList.add('hidden')">关闭</button>
+</div>
+
 <!-- 帮助 -->
 <div id="help" class="panel hidden">
   <h3>花游 · Flora.io</h3>
@@ -137,7 +146,8 @@
       归零则碎裂，短暂充能后满耐久复原（槽位下方的细条就是耐久）</li>
     <li><b>花瓣会格挡</b>：朝攻击方向的花瓣先替你挨打，代价是耐久骤降</li>
     <li>踩过掉落的花瓣即可拾取（5 秒内仅击杀者能捡）</li>
-    <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>N</b> 图鉴 · <b>K</b> 悬赏 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li><b>C</b> 合成 · <b>X</b> 一键合成 · <b>B</b> 背包 · <b>N</b> 图鉴 · <b>K</b> 悬赏 · <b>T</b> 天赋 · <b>P</b> 暂停 · <b>M</b> 静音</li>
+    <li><b>天赋</b>：每升 1 级得 1 点，按 <b>T</b> 打开，点「+」投到伤害 / 生命 / 移速 / 转速 / 幸运 / 减伤 / 经验 / 拾取范围上</li>
     <li>击杀会掉出<b>经验光球</b>（绿色小点），飞到身上才算进账</li>
     <li><b>一键合成</b>会把当前所有能凑满 5 片同档的花瓣连合到底，品质一路往上顶；
       失败只损失 2 片，另外 3 片退回</li>
@@ -154,15 +164,15 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=22"></script>
-<script src="js/account.js?v=22"></script>
-<script src="js/engine.js?v=22"></script>
-<script src="js/sfx.js?v=22"></script>
-<script src="js/entities.js?v=22"></script>
-<script src="js/mobs.js?v=22"></script>
-<script src="js/game.js?v=22"></script>
-<script src="js/render.js?v=22"></script>
-<script src="js/ui.js?v=22"></script>
-<script src="js/main.js?v=22"></script>
+<script src="js/data.js?v=23"></script>
+<script src="js/account.js?v=23"></script>
+<script src="js/engine.js?v=23"></script>
+<script src="js/sfx.js?v=23"></script>
+<script src="js/entities.js?v=23"></script>
+<script src="js/mobs.js?v=23"></script>
+<script src="js/game.js?v=23"></script>
+<script src="js/render.js?v=23"></script>
+<script src="js/ui.js?v=23"></script>
+<script src="js/main.js?v=23"></script>
 </body>
 </html>

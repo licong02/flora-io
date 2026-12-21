@@ -53,6 +53,8 @@ F.Game = class {
       playtime: Math.round(this.t),
       codex: this.codex,
       daily: this.daily,
+      talents: p.talents,
+      talentPts: p.talentPts,
       petals: p.petals.map(o => ({ pid: o.pid, rarity: o.rarity, dur: Math.round(o.dur) })),
       inventory: p.inventory.map(o => ({ pid: o.pid, rarity: o.rarity }))
     };
@@ -90,6 +92,11 @@ F.Game = class {
     this.codex = s.codex || {};
     this.daily = s.daily || null;
     this.ensureDaily();
+    p.talents = Object.assign({}, s.talents || {});
+    // 老存档没存过天赋点：按等级补发（已升的级每级 1 点，减去已投的点）
+    const spent = Object.values(p.talents).reduce((a, b) => a + b, 0);
+    p.talentPts = s.talentPts != null ? s.talentPts : Math.max(0, (p.level - 1) - spent);
+    p.recompute();   // 天赋在 recompute 之后才赋值的，这里补一次，别让读档后天赋不生效
     this.cam.x = p.x;
     this.cam.y = p.y;
     this.cam.follow(p.x, p.y, 1);
@@ -520,6 +527,7 @@ F.Game = class {
   }
 
   hitMob(m, dmg, inst, p) {
+    dmg = dmg * (p.s.dmgMult || 1);          // 「锋锐」天赋
     const crit = Math.random() < p.s.crit;
     const finalDmg = dmg * (crit ? F.C.CRIT_MULT : 1);
     m.hurt(finalDmg, p, crit);
@@ -585,7 +593,7 @@ F.Game = class {
           if (pr.hits(m)) {
             pr.hitSet.add(m.uid);
             // pr.dmg 在生成时已经乘过稀有度（F.petalStats），不能再乘一次
-            m.hurt(pr.dmg, pr.owner);
+            m.hurt(pr.dmg * ((pr.owner && pr.owner.s && pr.owner.s.dmgMult) || 1), pr.owner);
             this.floats.add(m.x, m.y - m.r - 4, Math.round(pr.dmg), '#9fe8ff', 12);
             if (pr.status === 'venom') { m.poisonT = 3; m.poisonDps = pr.dmg * 0.25; m.slowT = 2; m.slowMul = 0.6; }
             this.fxHit(pr.x, pr.y);
@@ -733,7 +741,7 @@ F.Game = class {
       const pk = this.pickups[i];
       pk.update(dt);
       if (p.dead) continue;
-      if (pk.canPick(p) && F.Util.dist(pk.x, pk.y, p.x, p.y) < 26) {
+      if (pk.canPick(p) && F.Util.dist(pk.x, pk.y, p.x, p.y) < 26 * (p.s.pickR || 1)) {
         const inst = F.makePetal(pk.pid, pk.rarity);
         p.equip(inst);
         const def = F.petal(pk.pid);
@@ -852,6 +860,21 @@ F.Game = class {
       if (q.prog >= q.goal) { q.done = true; finished = true; }
     }
     if (finished) this.banner('悬赏可领取：按 K 打开悬赏面板', 'good');
+  }
+
+  /* 花 1 点天赋点：某条天赋 +1 级，立刻重算属性 */
+  spendTalent(id) {
+    const p = this.player;
+    const def = F.TALENTS.find(t => t.id === id);
+    if (!def || !p || p.talentPts <= 0) return false;
+    const cur = p.talents[id] || 0;
+    if (cur >= def.max) return false;
+    p.talents[id] = cur + 1;
+    p.talentPts--;
+    p.recompute();
+    if (F.SFX) F.SFX.pickup();
+    this.floats.add(p.x + F.Util.rand(-10, 10), p.y - 40, def.n + ' Lv.' + (cur + 1), '#8fe3ff', 14);
+    return true;
   }
 
   claimQuest(i) {

@@ -25,6 +25,18 @@ F.C = {
 F.expFor = n => Math.floor(F.C.EXP_BASE * Math.pow(n, F.C.EXP_POW));
 
 /* ---------- 稀有度 11 档 ---------- */
+/* 天赋（参考 florr.io 的 talent：每次升级得 1 点，按 T 打开分配） */
+F.TALENTS = [
+  { id: 'pow',   n: '锋锐', d: '所有伤害 +6% / 级', max: 10 },
+  { id: 'vig',   n: '生机', d: '最大生命 +8% / 级', max: 10 },
+  { id: 'swift', n: '轻快', d: '移动速度 +3% / 级', max: 8 },
+  { id: 'rot',   n: '旋舞', d: '花瓣转速 +5% / 级', max: 6 },
+  { id: 'luck',  n: '福缘', d: '幸运 +10 / 级（暴击率与掉落品质）', max: 8 },
+  { id: 'guard', n: '护体', d: '减伤 +2% / 级', max: 8 },
+  { id: 'greed', n: '丰饶', d: '经验获取 +8% / 级', max: 8 },
+  { id: 'pick',  n: '拾荒', d: '拾取范围 +12% / 级', max: 4 }
+];
+
 F.RARITY_ORDER = ['common','unusual','rare','epic','legendary','mythic','ultra','super','hyper','omega','unique'];
 /* 配色取自 florr.io 官方 colors.txt，便于一眼识别品质 */
 F.RARITY = {
@@ -175,7 +187,9 @@ F.regionMobTarget = r => Math.max(9, Math.min(26, Math.round(r.w * r.h / 110000)
 F.rollRarity = (killer, mob, petal) => {
   const cap = Math.min(F.rIdx(mob.cap), F.rIdx(petal.r[1]));
   const floor = F.rIdx(petal.r[0]);
-  const luckMul = 1 + (killer.luck || 0) / 200;
+  // killer 传进来的是 Player 对象，幸运值在 killer.s.luck 里（以前读 killer.luck 永远是 undefined → 幸运对掉落完全无效）
+  const luck = killer ? (killer.luck != null ? killer.luck : (killer.s && killer.s.luck) || 0) : 0;
+  const luckMul = 1 + luck / 200;
   for (let i = cap; i >= floor; i--) {
     const name = F.RARITY_ORDER[i];
     const p = F.RARITY[name].drop * luckMul;

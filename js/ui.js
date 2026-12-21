@@ -26,6 +26,9 @@ F.UI = {
       daily: document.getElementById('daily'),
       dailylist: document.getElementById('dailylist'),
       dailycount: document.getElementById('dailycount'),
+      talent: document.getElementById('talent'),
+      talentlist: document.getElementById('talentlist'),
+      talentpts: document.getElementById('talentpts'),
       help: document.getElementById('help'),
       mini: document.getElementById('minimap')
     };
@@ -36,6 +39,7 @@ F.UI = {
     document.getElementById('btnBag').onclick = () => this.toggleBag();
     document.getElementById('btnCodex').onclick = () => this.toggleCodex();
     document.getElementById('btnDaily').onclick = () => this.toggleDaily();
+    document.getElementById('btnTalent').onclick = () => this.toggleTalent();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
     // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
     this.el.baglist.onclick = ev => {
@@ -67,12 +71,14 @@ F.UI = {
       if (k === 'b') this.toggleBag();
       if (k === 'n') this.toggleCodex();
       if (k === 'k') this.toggleDaily();
+      if (k === 't') this.toggleTalent();
       if (k === 'p') { g.paused = !g.paused; this.banner(g.paused ? '已暂停' : '继续'); }
       if (k === 'm') this.banner(F.SFX.toggle() ? '音效开' : '音效关');
       if (k === 'escape') {
         this.el.bag.classList.add('hidden');
         this.el.codex.classList.add('hidden');
         this.el.daily.classList.add('hidden');
+        this.el.talent.classList.add('hidden');
         this.el.help.classList.add('hidden');
         document.getElementById('auth').classList.add('hidden');
       }
@@ -406,6 +412,36 @@ F.UI = {
     });
   },
 
+  toggleTalent() {
+    const el = this.el.talent;
+    el.classList.toggle('hidden');
+    if (!el.classList.contains('hidden')) this.renderTalent();
+  },
+
+  renderTalent() {
+    const p = this.g.player;
+    const pts = p.talentPts || 0;
+    this.el.talentpts.textContent = `可用天赋点 ${pts}`;
+    this.el.talentlist.innerHTML = F.TALENTS.map(t => {
+      const lv = (p.talents && p.talents[t.id]) || 0;
+      const capped = lv >= t.max;
+      const can = pts > 0 && !capped;
+      let dots = '';
+      for (let i = 0; i < t.max; i++) dots += `<i class="${i < lv ? 'on' : ''}"></i>`;
+      return `<div class="trow${can ? '' : ' dim'}">
+        <div class="ttop">
+          <b>${t.n}</b><span class="tlv">${lv}/${t.max}</span>
+          <button class="tadd" data-id="${t.id}" ${can ? '' : 'disabled'}>+</button>
+        </div>
+        <div class="tbar">${dots}</div>
+        <div class="tdesc">${t.d}</div>
+      </div>`;
+    }).join('');
+    this.el.talentlist.querySelectorAll('button.tadd').forEach(b => {
+      b.onclick = () => { if (this.g.spendTalent(b.dataset.id)) this.renderTalent(); };
+    });
+  },
+
   banner(text, type) {
     const b = this.el.banner;
     b.textContent = text;
@@ -423,7 +459,7 @@ F.UI = {
 
     // 打开背包/帮助/账号面板（以及死亡倒计时）时暂停世界：单机游戏，
     // 别让玩家低头换装那几秒被野怪打死（实测打开背包 2 秒就掉过 20 血）
-    g.modalPause = ['bag', 'help', 'auth', 'codex', 'daily'].some(id => {
+    g.modalPause = ['bag', 'help', 'auth', 'codex', 'daily', 'talent'].some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
@@ -440,6 +476,8 @@ F.UI = {
       if (!this._bC) { this._bC = document.getElementById('btnCombine'); this._bCA = document.getElementById('btnCombineAll'); }
       if (this._bC) this._bC.classList.toggle('ready', can);
       if (this._bCA) this._bCA.classList.toggle('ready', can);
+      if (!this._bT) this._bT = document.getElementById('btnTalent');
+      if (this._bT) this._bT.classList.toggle('ready', p.talentPts > 0);
     }
 
     // 自动存档：每 8 秒一次，死亡瞬间补存一次
