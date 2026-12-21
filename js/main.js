@@ -42,6 +42,7 @@
     g.particles.draw(g.ctx, g.cam);
     F.Render.nightOverlay(g);
     F.Render.sandOverlay(g);
+    F.Render.grade(g);
     F.Render.vignette(g);
     F.Render.lowHp(g);
     F.Render.joystick(g);

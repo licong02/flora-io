@@ -263,6 +263,89 @@ F.Render = {
         }
       }
     }
+    // 稀疏「地标」：约 1/8 的格子放一个大件（灌木/倒木/芦苇/岩堆/晶簇），给每个区域一点记忆点
+    for (let tx = x0; tx <= x1; tx++) {
+      for (let ty = y0; ty <= y1; ty++) {
+        if (H2(tx * 5 + 3, ty * 11 + 7) > 0.13) continue;
+        const wx = tx * T + T * 0.5 + (H2(tx + 19, ty + 4) - 0.5) * T * 0.55;
+        const wy = ty * T + T * 0.5 + (H2(tx + 2, ty + 23) - 0.5) * T * 0.55;
+        const reg = F.regionAt(wx, wy);
+        if (!reg) continue;
+        const p = cam.worldToScreen(wx, wy);
+        if (p.x < -110 || p.y < -110 || p.x > cam.w + 110 || p.y > cam.h + 110) continue;
+        if (reg.id === 'village') continue;
+        this.landmark(ctx, p, reg.id, H2(tx + 3, ty + 17), z);
+      }
+    }
+  },
+
+  /* 区域地标：都是贴地的低对比色块，只做「这个地方有点东西」的层次，不抢角色 */
+  landmark(ctx, p, id, r, z) {
+    const x = p.x, y = p.y;
+    if (id === 'meadow') {
+      // 灌木丛 + 几粒小黄花
+      ctx.fillStyle = 'rgba(8,20,12,0.22)';
+      ctx.beginPath(); ctx.ellipse(x, y + 6 * z, 30 * z, 9 * z, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(54,104,62,0.34)';
+      for (const b of [[-12, 0, 12], [10, -3, 13], [0, -9, 11]]) {
+        ctx.beginPath(); ctx.arc(x + b[0] * z, y + b[1] * z, b[2] * z, 0, 6.283); ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(255,236,150,0.45)';
+      for (let i = 0; i < 5; i++) {
+        ctx.beginPath();
+        ctx.arc(x + (-18 + i * 9 + r * 5) * z, y + (-8 + ((i * 7) % 11)) * z, 1.6 * z, 0, 6.283);
+        ctx.fill();
+      }
+    } else if (id === 'forest') {
+      // 倒木
+      ctx.fillStyle = 'rgba(8,14,10,0.28)';
+      ctx.beginPath(); ctx.ellipse(x, y + 7 * z, 34 * z, 7 * z, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(58,44,32,0.55)';
+      ctx.beginPath(); ctx.roundRect(x - 30 * z, y - 7 * z, 60 * z, 12 * z, 6 * z); ctx.fill();
+      ctx.fillStyle = 'rgba(110,88,56,0.28)';
+      ctx.beginPath(); ctx.roundRect(x - 25 * z, y - 5 * z, 44 * z, 3.5 * z, 2 * z); ctx.fill();
+      ctx.fillStyle = 'rgba(58,44,32,0.6)';
+      ctx.beginPath(); ctx.ellipse(x + 31 * z, y - 1 * z, 4 * z, 6 * z, 0, 0, 6.283); ctx.fill();
+      // 两朵小蘑菇
+      ctx.fillStyle = 'rgba(190,80,86,0.5)';
+      ctx.beginPath(); ctx.ellipse(x - 14 * z, y + 10 * z, 5 * z, 3 * z, 0, Math.PI, 0); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 4 * z, y + 14 * z, 3.5 * z, 2.2 * z, 0, Math.PI, 0); ctx.fill();
+    } else if (id === 'wetland') {
+      // 芦苇丛
+      ctx.strokeStyle = 'rgba(150,200,140,0.30)';
+      ctx.lineWidth = 1.6 * z;
+      ctx.beginPath();
+      for (let i = 0; i < 9; i++) {
+        const bx = x + (i - 4) * 4.2 * z + (r * 3 - 1.5) * z;
+        const h = (16 + ((i * 5 + r * 9) % 11)) * z;
+        ctx.moveTo(bx, y + 2 * z);
+        ctx.quadraticCurveTo(bx + 2 * z, y - h * 0.6, bx + (i - 4) * 0.9 * z, y - h);
+      }
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(120,170,120,0.22)';
+      ctx.beginPath(); ctx.ellipse(x, y + 3 * z, 26 * z, 7 * z, 0, 0, 6.283); ctx.fill();
+    } else if (id === 'desert') {
+      // 岩堆
+      ctx.fillStyle = 'rgba(0,0,0,0.22)';
+      ctx.beginPath(); ctx.ellipse(x, y + 6 * z, 26 * z, 7 * z, 0, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(120,100,72,0.42)';
+      ctx.beginPath(); ctx.ellipse(x - 9 * z, y - 2 * z, 15 * z, 10 * z, 0.2, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(150,128,92,0.36)';
+      ctx.beginPath(); ctx.ellipse(x + 11 * z, y - 5 * z, 12 * z, 9 * z, -0.3, 0, 6.283); ctx.fill();
+      ctx.fillStyle = 'rgba(170,148,110,0.22)';
+      ctx.beginPath(); ctx.ellipse(x + 2 * z, y + 3 * z, 20 * z, 6 * z, 0, 0, 6.283); ctx.fill();
+    } else if (id === 'core') {
+      // 紫晶簇
+      const pulse = 0.75 + 0.25 * Math.sin(performance.now() / 900 + r * 7);
+      F.Draw.glow(ctx, x, y - 6 * z, 30 * z, '#b98cff', 0.16 * pulse);
+      for (const c of [[-10, 0, 9, 22], [6, -4, 8, 28], [16, 4, 6, 16]]) {
+        const cx2 = x + c[0] * z, cy2 = y + c[1] * z, w = c[2] * z, h = c[3] * z;
+        ctx.fillStyle = `rgba(170,120,255,${(0.32 * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.moveTo(cx2, cy2 - h); ctx.lineTo(cx2 + w, cy2); ctx.lineTo(cx2, cy2 + 5 * z); ctx.lineTo(cx2 - w, cy2);
+        ctx.closePath(); ctx.fill();
+      }
+    }
   },
 
   decorMeadow(ctx, p, r, r3, z) {
@@ -1180,6 +1263,17 @@ F.Render = {
     ctx.fillStyle = '#5ee7ff';
     ctx.beginPath(); ctx.arc(j.ox + j.dx, j.oy + j.dy, 21, 0, 6.2832); ctx.fill();
     ctx.restore();
+  },
+
+  /* 全局调色：顶部一点暖光、底部压冷，画面有上下层次（很淡） */
+  grade(g) {
+    const { ctx, W, H } = g;
+    const gr = ctx.createLinearGradient(0, 0, 0, H);
+    gr.addColorStop(0, 'rgba(255,244,206,0.05)');
+    gr.addColorStop(0.42, 'rgba(255,244,206,0)');
+    gr.addColorStop(1, 'rgba(4,12,18,0.20)');
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, W, H);
   },
 
   vignette(g) {
