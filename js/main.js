@@ -39,6 +39,7 @@
     F.Render.projectiles(g);
     F.Render.rings(g);
     F.Render.player(g);
+    F.Render.tutArrow(g);
     g.particles.draw(g.ctx, g.cam);
     F.Render.nightOverlay(g);
     F.Render.sandOverlay(g);

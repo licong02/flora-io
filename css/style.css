@@ -366,3 +366,33 @@ canvas#c{display:block;position:fixed;inset:0;touch-action:none}
 .bagrow .rtag{margin-left:6px;font-size:9.5px;font-style:normal;font-weight:800;color:#5ee7ff;
   border:1px solid rgba(94,231,255,.4);border-radius:5px;padding:0 4px}
 .bagrow .act.rsvbtn{color:#ffd166}
+
+/* 新手引导卡片（对标 florr.io 的教程框：顶部居中） */
+#tut{position:fixed;top:14px;left:50%;transform:translateX(-50%);width:min(92vw,470px);z-index:40;
+  background:linear-gradient(180deg,rgba(16,24,36,.95),rgba(10,15,24,.95));
+  border:1px solid rgba(94,231,255,.28);border-radius:16px;padding:12px 14px 10px;
+  box-shadow:0 14px 36px rgba(0,0,0,.55);backdrop-filter:blur(10px)}
+#tut .ttop{display:flex;align-items:center;gap:8px;font-size:12px;color:#8fa0b8;margin-bottom:4px}
+#tut .ttop b{color:#5ee7ff;font-size:13px;letter-spacing:2px}
+#tut .ttop span{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:700}
+#tut p{margin:2px 0 9px;font-size:13px;line-height:1.55;color:#dbe9ff}
+#tut p b{color:#ffd166}
+#tut .trow{display:flex;align-items:center;gap:10px}
+#tutnext{margin-top:0;padding:6px 16px;border-radius:10px;font-size:12.5px;font-weight:800;cursor:pointer;font-family:inherit;
+  border:0;color:#0b1420;background:linear-gradient(180deg,#7ff0c4,#39c79a)}
+#tutnext[disabled]{opacity:.32;filter:grayscale(.6);cursor:default}
+#tutnext:not([disabled]){animation:tutpulse 1.1s ease-in-out infinite}
+@keyframes tutpulse{50%{transform:scale(1.06)}}
+#tut .tskip{margin-left:auto;font-size:11.5px;color:#8fa0b8;cursor:pointer;text-decoration:underline}
+@media(max-width:860px){#tut{top:84px;padding:10px 12px 8px}#tut p{font-size:12.5px}}
+
+/* 有可用天赋点时的红圈角标（florr 同款：花瓣槽上方） */
+#ptsbadge{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:6;
+  min-width:26px;height:26px;padding:0 5px;border-radius:999px;cursor:pointer;
+  background:linear-gradient(180deg,#ff7d90,#d9203f);border:2px solid rgba(255,255,255,.8);
+  box-shadow:0 4px 14px rgba(255,60,90,.55);display:flex;align-items:center;justify-content:center;
+  font-size:13px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums;
+  animation:ptsbob 1.5s ease-in-out infinite}
+#ptsbadge b{font-weight:800}
+@keyframes ptsbob{50%{transform:translateX(-50%) translateY(-4px)}}
+@media(max-width:520px){#ptsbadge{bottom:108px}}

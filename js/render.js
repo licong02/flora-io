@@ -567,25 +567,85 @@ F.Render = {
   pickups(g) {
     const { ctx, cam } = g;
     for (const pk of g.pickups) {
-      if (!cam.visible(pk.x, pk.y, 60)) continue;
+      if (!cam.visible(pk.x, pk.y, 70)) continue;
       const s = cam.worldToScreen(pk.x, pk.y);
       const col = F.RARITY[pk.rarity].c;
+      const def = F.petal(pk.pid);
       const bob = Math.sin(pk.t) * 3;
-      F.Draw.glow(ctx, s.x, s.y + bob, 18, col, 0.45);
+      const cy = s.y + bob;
+      F.Draw.glow(ctx, s.x, cy, 22, col, 0.42);
+      // florr 式「卡片」：圆角方框 + 稀有度描边 + 中间花瓣图标 + 下方名字
+      const W = 11;
       ctx.save();
-      ctx.translate(s.x, s.y + bob);
-      ctx.rotate(pk.t * 0.6);
+      ctx.translate(s.x, cy);
+      ctx.fillStyle = 'rgba(12,18,26,0.72)';
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 2;
+      this.roundRect(ctx, -W, -W, W * 2, W * 2, 5);
+      ctx.fill(); ctx.stroke();
       ctx.fillStyle = col;
       ctx.beginPath();
-      ctx.ellipse(0, 0, 8, 4.5, 0, 0, 6.28);
+      ctx.ellipse(0, 0, 6.4, 4, 0, 0, 6.28);
       ctx.fill();
       ctx.restore();
+      // 名字：白字深描边，太小就只画卡片
+      ctx.save();
+      ctx.font = '700 10px system-ui,sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 2.6;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(6,10,14,0.7)';
+      ctx.fillStyle = '#eaf2ff';
+      ctx.strokeText(def.n, s.x, cy + W + 11);
+      ctx.fillText(def.n, s.x, cy + W + 11);
+      ctx.restore();
       if (pk.protect > 0) {
-        ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
         ctx.lineWidth = 1;
-        ctx.beginPath(); ctx.arc(s.x, s.y + bob, 13, 0, 6.28); ctx.stroke();
+        ctx.beginPath(); ctx.arc(s.x, cy, 17, 0, 6.28); ctx.stroke();
       }
     }
+  },
+
+  /* 圆角矩形路径工具 */
+  roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  },
+
+  /* 新手引导的世界内箭头（florr 教程同款：从玩家指向当前目标） */
+  tutArrow(g) {
+    const T = F.Tutorial;
+    if (!T || T.done) return;
+    const tgt = T.target(g);
+    const p = g.player;
+    if (!tgt || !p || p.dead) return;
+    const { ctx, cam } = g;
+    const s = cam.worldToScreen(p.x, p.y);
+    const ts = cam.worldToScreen(tgt.x, tgt.y);
+    let dx = ts.x - s.x, dy = ts.y - s.y;
+    const d = Math.hypot(dx, dy);
+    if (d < 46) return;
+    dx /= d; dy /= d;
+    const L = Math.min(175, d - 40);
+    ctx.save();
+    ctx.translate(s.x + dx * 30, s.y + dy * 30);
+    ctx.rotate(Math.atan2(dy, dx));
+    ctx.globalAlpha = 0.3 + 0.08 * Math.sin(g.t * 5);
+    ctx.fillStyle = '#0c2a18';
+    ctx.fillRect(0, -6, L - 16, 12);
+    ctx.beginPath();
+    ctx.moveTo(L, 0);
+    ctx.lineTo(L - 22, -15);
+    ctx.lineTo(L - 22, 15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   },
 
   mobs(g) {

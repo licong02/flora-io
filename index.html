@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0d1117">
 <title>花游 · Flora.io</title>
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=25">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -53,6 +53,19 @@
 
 <!-- 事件横幅 -->
 <div id="banner"></div>
+
+<!-- 新手引导（对标 florr.io 的门控教程） -->
+<div id="tut" class="hidden">
+  <div class="ttop"><b>引导</b><span id="tutpt">1 / 6</span></div>
+  <p id="tuttext"></p>
+  <div class="trow">
+    <button id="tutnext" class="close" disabled>下一步</button>
+    <span id="tutskip" class="tskip">跳过引导</span>
+  </div>
+</div>
+
+<!-- 有可用天赋点时的红色角标（点它开天赋面板） -->
+<div id="ptsbadge" class="hidden" title="有天赋点可用 · 按 T"><b id="ptsnum">1</b></div>
 
 <!-- 账号 -->
 <div id="auth" class="panel hidden">
@@ -182,15 +195,16 @@
   <button class="close" onclick="document.getElementById('help').classList.add('hidden')">开始</button>
 </div>
 
-<script src="js/data.js?v=24"></script>
-<script src="js/account.js?v=24"></script>
-<script src="js/engine.js?v=24"></script>
-<script src="js/sfx.js?v=24"></script>
-<script src="js/entities.js?v=24"></script>
-<script src="js/mobs.js?v=24"></script>
-<script src="js/game.js?v=24"></script>
-<script src="js/render.js?v=24"></script>
-<script src="js/ui.js?v=24"></script>
-<script src="js/main.js?v=24"></script>
+<script src="js/data.js?v=25"></script>
+<script src="js/account.js?v=25"></script>
+<script src="js/engine.js?v=25"></script>
+<script src="js/sfx.js?v=25"></script>
+<script src="js/tutorial.js?v=25"></script>
+<script src="js/entities.js?v=25"></script>
+<script src="js/mobs.js?v=25"></script>
+<script src="js/game.js?v=25"></script>
+<script src="js/render.js?v=25"></script>
+<script src="js/ui.js?v=25"></script>
+<script src="js/main.js?v=25"></script>
 </body>
 </html>

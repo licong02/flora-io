@@ -27,6 +27,8 @@ F.Game = class {
     this.buildVoidWall();
     this.modalPause = false;   // 打开背包/帮助/账号面板时暂停世界
     this.kills = 0;
+    this.picked = 0;           // 累计拾取的花瓣数（引导用）
+    this.combined = 0;         // 累计合成成功次数（引导用）
     this.nightT = 0;
     this.isNight = false;
     this.nightMix = 0;         // 夜色过渡 0..1（平滑淡入淡出）
@@ -109,6 +111,7 @@ F.Game = class {
   reset() {
     this.t = 0; this.mobs = []; this.projectiles = []; this.pickups = [];
     this.hazards = []; this.slashes = []; this.rings = []; this.orbs = []; this.kills = 0;
+    this.picked = 0; this.combined = 0;
     this.codex = {};
     this.player = new F.Player(-40, 1130);
     this.cam.x = this.player.x; this.cam.y = this.player.y;
@@ -760,6 +763,7 @@ F.Game = class {
           `${def.n} ${F.RARITY[pk.rarity].cn}`, F.RARITY[pk.rarity].c, 13);
         this.particles.spawn(pk.x, pk.y, { n: 10, color: F.RARITY[pk.rarity].c, spMax: 160 });
         this.pickups.splice(i, 1);
+        this.picked++;
         if (F.rIdx(pk.rarity) >= 2) this.dailyAdd('rare', 1);
         if (F.SFX) F.SFX.pickup();
       }
@@ -958,6 +962,7 @@ F.Game = class {
           p.equip(inst);
           p.recompute();
           this.dailyAdd('combine', 1);
+          this.combined++;
           if (!silent) this.banner(`合成成功：${F.petal(inst.pid).n} → ${F.RARITY[nextR].cn}`, 'good');
           this._lastOk = true;
         } else {

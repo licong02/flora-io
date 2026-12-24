@@ -60,6 +60,10 @@ F.UI = {
     document.getElementById('btnDaily').onclick = () => this.toggleDaily();
     document.getElementById('btnTalent').onclick = () => this.toggleTalent();
     document.getElementById('btnHelp').onclick = () => this.el.help.classList.toggle('hidden');
+    // 新手引导：下一步 / 跳过；红点徽标 → 天赋面板
+    document.getElementById('tutnext').onclick = () => { if (F.Tutorial) F.Tutorial.next(); };
+    document.getElementById('tutskip').onclick = () => { if (F.Tutorial) F.Tutorial.skip(); };
+    document.getElementById('ptsbadge').onclick = () => this.toggleTalent();
     // 背包面板：点一下就能换装（事件委托，面板重绘后依然有效）
     this.el.baglist.onclick = ev => {
       const row = ev.target.closest('.bagrow');
@@ -618,6 +622,16 @@ F.UI = {
       e.reg.style.color = '';
     }
     e.kills.textContent = g.kills;
+
+    // 天赋点角标（红圈数字，点它开面板）
+    if (!this._ptsB) { this._ptsB = document.getElementById('ptsbadge'); this._ptsN = document.getElementById('ptsnum'); }
+    if (this._ptsB) {
+      const show = p.talentPts > 0;
+      if (this._ptsShow !== show) { this._ptsShow = show; this._ptsB.classList.toggle('hidden', !show); }
+      if (show && this._ptsN.textContent !== String(p.talentPts)) this._ptsN.textContent = p.talentPts;
+    }
+    // 新手引导推进（在 UI.update 里跑：面板暂停时也要能推进条件）
+    if (F.Tutorial) F.Tutorial.update(g, dt);
 
     // 花瓣槽：结构只在集合变化时重建，耐久条每帧只改 transform（避免 60fps 重排整块 DOM）
     const key = p.petals.map(x => x.uid).join(',') + '|' + p.inventory.length + '|' + p.slots
