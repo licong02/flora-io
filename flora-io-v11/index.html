@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#0b0812" />
+<title>花游 · Flora.io</title>
+<link rel="stylesheet" href="css/style.css?v=11" />
+</head>
+<body>
+<canvas id="game" aria-label="花游游戏画面"></canvas>
+
+<div id="hud">
+  <!-- 顶部：标题 / 区域 / 操作 -->
+  <div class="brand">
+    <div class="brand-mark">❀</div>
+    <div class="brand-text"><b>花游</b><span>FLORA.IO</span></div>
+  </div>
+
+  <div id="regionBanner" class="region-banner">
+    <div class="region-name">花之村庄</div>
+    <div class="region-sub">安全区 · 无敌</div>
+  </div>
+
+  <div class="top-actions">
+    <button class="icon-btn" id="btnBag" title="背包 / 合成（Tab）"><span>❖</span>背包</button>
+    <button class="icon-btn" id="btnSound" title="音效（M）"><span>♪</span>音效</button>
+  </div>
+
+  <!-- 左侧状态列：状态卡 + 当前旅程目标，随增益行自动增高不重叠 -->
+  <div class="left-column">
+  <section class="player-card">
+    <div class="pc-head">
+      <div class="level-badge"><small>LV</small><b id="statLevel">1</b></div>
+      <div class="pc-title">
+        <div class="pc-name">花灵 <span id="statRegion">花之村庄</span></div>
+        <div class="pc-sub" id="statSlots">花瓣槽 4 / 4</div>
+      </div>
+      <div class="pc-luck" title="幸运"><span>✦</span><b id="statLuck">0</b></div>
+    </div>
+    <div class="bar hp-bar">
+      <div class="bar-fill" id="hpFill"></div>
+      <div class="bar-text"><span id="hpText">100 / 100</span><span id="hpPct">100%</span></div>
+    </div>
+    <div class="bar xp-bar">
+      <div class="bar-fill" id="xpFill"></div>
+      <div class="bar-text"><span id="xpText">0 / 100 XP</span><span id="xpPct"></span></div>
+    </div>
+    <div class="stat-row">
+      <div class="stat-chip" title="百分比减伤"><span>护甲</span><b id="statArmor">0%</b></div>
+      <div class="stat-chip" title="移动速度"><span>移速</span><b id="statSpeed">80</b></div>
+      <div class="stat-chip" title="暴击率"><span>暴击</span><b id="statCrit">0%</b></div>
+      <div class="stat-chip" title="花瓣转速"><span>转速</span><b id="statRot">180</b></div>
+    </div>
+    <div class="buff-row" id="buffRow"></div>
+  </section>
+
+  <!-- 花迹旅程：当前目标 + 进度，点击打开旅程手账 -->
+  <button class="journey-card" id="journeyCard" type="button" title="打开花迹旅程手账">
+    <div class="jc-head"><span>花迹旅程</span><b id="jcCount">0 / 10</b></div>
+    <div class="jc-next"><span class="jc-mark" id="jcGlyph">✿</span><b id="jcTitle">草原之门</b><small id="jcGoal">0 / 1</small></div>
+    <div class="jc-sub" id="jcDesc">从花之村庄北门走进晨曦草原</div>
+    <div class="jc-bar"><i id="jcFill"></i></div>
+  </button>
+  </div>
+
+  <!-- 小地图 -->
+  <div class="minimap-wrap">
+    <div class="minimap-title"><span>花海舆图</span><span id="mapCoord">0,0</span></div>
+    <canvas id="minimap" width="352" height="340"></canvas>
+    <div class="minimap-legend"><i class="dot boss"></i>首领 <i class="dot mob"></i>生物 <i class="dot me"></i>你</div>
+  </div>
+
+  <!-- Boss 血条 -->
+  <div id="bossBar" class="boss-bar hidden">
+    <div class="boss-head"><span class="boss-tag">首领</span><b id="bossName">—</b><small id="bossPhase"></small></div>
+    <div class="bar boss-hp"><div class="bar-fill" id="bossFill"></div></div>
+  </div>
+
+  <!-- 世界事件横幅 -->
+  <div id="worldEvent" class="world-event hidden" aria-live="polite">
+    <span class="we-glyph" id="eventGlyph">✿</span>
+    <div class="we-text"><b id="eventName">花瓣风暴</b><small id="eventDesc"></small></div>
+    <span class="we-timer" id="eventTimer">60s</span>
+  </div>
+
+  <div id="toasts" class="toasts"></div>
+
+  <!-- 事件日志 -->
+  <div id="log" class="log"></div>
+
+  <!-- 已装备花瓣 -->
+  <div class="dock-wrap">
+    <div class="dock-head"><span>花瓣 · 自动旋转</span><span class="dock-keys">1-9 选槽 · X 一键最强 · Tab 背包</span><span id="dockCount">0 / 4</span></div>
+    <div id="petalDock" class="petal-dock"></div>
+  </div>
+
+  <div class="mobile-hint">拖动左侧移动 · 花瓣自动攻击</div>
+
+
+
+  <!-- 侧栏 -->
+  <aside id="panel" class="panel hidden">
+    <div class="panel-head">
+      <div class="tabs">
+        <button class="tab active" data-tab="bag">背包</button>
+        <button class="tab" data-tab="combine">合成</button>
+        <button class="tab" data-tab="codex">图鉴</button>
+        <button class="tab" data-tab="journey">旅程</button>
+      </div>
+      <button class="close-btn" id="panelClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="panel-body" id="panelBody"></div>
+    <div class="panel-foot">
+      <span id="saveHint">进度自动保存</span>
+      <button class="link-btn" id="btnReset">重置存档</button>
+    </div>
+  </aside>
+
+  <!-- 死亡 -->
+  <div id="deathOverlay" class="overlay death hidden">
+    <div class="death-card">
+      <div class="death-petal">❀</div>
+      <h2>你凋零了</h2>
+      <p>未锁定的花瓣散落在原地，任何人可拾取。</p>
+      <div class="respawn"><b id="respawnCount">3</b> 秒后在花之村庄复活</div>
+    </div>
+  </div>
+
+  <!-- 开场 -->
+  <div id="startOverlay" class="overlay start">
+    <div class="start-inner">
+      <div class="start-kicker">A TINY FLOWER IN A WILD WORLD</div>
+      <h1>花游<span>Flora.io</span></h1>
+      <p class="start-sub">花瓣是你的武器。收集、合成、绽放，<br />穿过五片野地，去见世界之花。</p>
+      <div class="start-controls">
+        <div><kbd>W A S D</kbd><span>移动</span></div>
+        <div><kbd>鼠标按住</kbd><span>朝指针移动</span></div>
+        <div><kbd>Tab</kbd><span>背包 / 装备</span></div>
+        <div><kbd>C</kbd><span>稀有度合成</span></div>
+        <div><kbd>1-9 / X</kbd><span>选槽 / 一键最强</span></div>
+      </div>
+      <button id="btnStart" class="start-btn">进入花海</button>
+      <div class="start-note" id="startNote">11 档稀有度 · 26 种生物 · 5 位首领 · 世界事件 · 全程序化地图</div>
+    </div>
+  </div>
+
+  <!-- 移动端摇杆 -->
+  <div id="stick" class="stick hidden"><div class="stick-knob"></div></div>
+</div>
+
+<script src="js/data.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
+<script src="js/render.js?v=11"></script>
+<script src="js/main.js?v=11"></script>
+</body>
+</html>
